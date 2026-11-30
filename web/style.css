@@ -226,3 +226,15 @@ button { cursor: pointer; }
   #catname { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Touch screens: bigger targets, no double-tap zoom delay. Applies only to coarse pointers. */
+button:not(.cat):not(.model), .picker button { touch-action: manipulation; }
+@media (pointer: coarse) {
+  .win-grip { width: 30px; height: 30px; }
+  .win-head { height: 40px; }
+  .win-head button { min-width: 40px; min-height: 36px; }
+  .tbtn, .mbtn { min-height: 40px; min-width: 40px; }
+  .picker button { min-height: 40px; }
+  .dropdown button { min-height: 44px; }
+  .term-scroll { -webkit-overflow-scrolling: touch; }
+}
