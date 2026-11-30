@@ -154,7 +154,7 @@ fn json_of(j: &json::J) -> String {
 // tiny HTTP/1.1 client for the local relay (127.0.0.1:4380)
 fn relay_http(method: &str, path: &str, body: &str, timeout_s: u64) -> Result<String, String> {
     use std::io::Read;
-    let mut s = std::net::TcpStream::connect("127.0.0.1:4380").map_err(|_| "relay not running (systemctl --user start relayd)".to_string())?;
+    let mut s = std::net::TcpStream::connect("127.0.0.1:4380").map_err(|_| "relay not running (start it with: node tools/relay/relay.mjs)".to_string())?;
     s.set_read_timeout(Some(std::time::Duration::from_secs(timeout_s))).ok();
     let req = format!("{} {} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", method, path, body.len(), body);
     s.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
