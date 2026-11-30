@@ -86,7 +86,20 @@ fn is_passive(dev: &Device, o: &Ospf, r: IfRef) -> bool {
     let listed = o.passive.iter().any(|p| p.to_ascii_lowercase() == name);
     if o.passive_default { !listed } else { listed }
 }
+// numeric interface setting stored as "<prefix> <n>" in L3::extra
+pub fn l3_setting(dev: &Device, r: IfRef, prefix: &str) -> Option<u32> {
+    let l = dev.l3(r)?;
+    l.extra.iter().find_map(|x| x.strip_prefix(prefix).and_then(|v| v.trim().parse().ok()))
+}
+pub fn ospf_priority(dev: &Device, r: IfRef) -> u32 { l3_setting(dev, r, "ip ospf priority ").unwrap_or(1) }
+pub fn ospf_p2p(dev: &Device, r: IfRef) -> bool { dev.l3(r).map_or(false, |l| l.extra.iter().any(|x| x == "ip ospf network point-to-point")) }
+fn ospf_timers(dev: &Device, r: IfRef) -> (u32, u32) {
+    let hello = l3_setting(dev, r, "ip ospf hello-interval ").unwrap_or(10);
+    (hello, l3_setting(dev, r, "ip ospf dead-interval ").unwrap_or(hello * 4))
+}
 pub fn if_cost(dev: &Device, r: IfRef, o: &Ospf) -> u32 {
+    if let Some(c) = l3_setting(dev, r, "ip ospf cost ") { return c; }
+    if let Some(kbps) = l3_setting(dev, r, "bandwidth ") { if !matches!(r, IfRef::Loop(_)) { return ((o.auto_cost_ref.unwrap_or(100) as u64 * 1_000_000 / (kbps as u64 * 1000)).max(1)) as u32; } }
     let refbw = o.auto_cost_ref.unwrap_or(100) as u64 * 1_000_000;
     let gig = match r {
         IfRef::Port(p) => dev.ports[p].gig,
@@ -113,6 +126,7 @@ pub fn compute_adjacencies(sim: &Sim) -> Vec<Adj> {
                     if !nbr.kind.is_ios() || !nbr.routes_enabled() { continue; }
                     let Some((nip, nm)) = nbr.l3(nr).and_then(|l| l.ip) else { continue };
                     if nip & nm != ip & nm { continue; }
+                    if ospf_timers(dev, r) != ospf_timers(nbr, nr) { continue; }
                     for no in &nbr.cfg.ospf {
                         if ospf_area(no, nip) != Some(area) || is_passive(nbr, no, nr) { continue; }
                         let nrid = router_id(nbr, no);

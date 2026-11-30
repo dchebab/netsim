@@ -192,6 +192,8 @@ impl Sim {
         }
         self.log(d, &format!("%PM-4-ERR_DISABLE: {} error detected on {}, putting {} in err-disable state", reason, short, short));
         self.devm(d).ports[pi].err_disabled = Some(reason.to_string());
+        let now = self.now;
+        self.devm(d).ports[pi].err_since = now;
         self.port_admin_changed(d, pi);
     }
 
@@ -202,7 +204,7 @@ impl Sim {
         let Some((pd, pp)) = p.peer else { return };
         if self.capture {
             let c = CapEvent { t: self.now, from: d, from_port: short_name2(&p.name), to: pd, to_port: short_name2(&self.dev(pd).ports[pp].name), proto: frame.proto().into(), summary: frame.summary(), layers: frame.layers(), dropped: false, reason: String::new() };
-            self.cap.push(c);
+            if self.cap.len() >= 20_000 { self.cap.drain(..10_000); } self.cap.push(c);
         }
         self.devm(d).ports[pi].tx_pkts += 1;
         self.schedule(LINK_DELAY, EvKind::Deliver { dev: pd, port: pp, frame, from: (d, pi) });
@@ -605,6 +607,23 @@ impl Sim {
     fn housekeeping(&mut self, d: usize) {
         let now = self.now;
         let secs = (now - self.dev(d).booted_at) / SEC;
+        if self.dev(d).kind.is_switch() && !self.dev(d).cfg.errdisable_causes.is_empty() {
+            let iv = self.dev(d).cfg.errdisable_interval.unwrap_or(300) as u64 * SEC;
+            let causes = self.dev(d).cfg.errdisable_causes.clone();
+            for pi in 0..self.dev(d).ports.len() {
+                let p = &self.dev(d).ports[pi];
+                let Some(r) = p.err_disabled.clone() else { continue };
+                if !(causes.contains(&r) || causes.iter().any(|c| c == "all")) || now.saturating_sub(p.err_since) < iv { continue; }
+                let short = p.short.replace("Gig", "Gi");
+                self.log(d, &format!("%PM-4-ERR_RECOVER: Attempting to recover from {} err-disable state on {}", r, short));
+                let pm = &mut self.devm(d).ports[pi];
+                pm.err_disabled = None;
+                pm.psec.learned.clear();
+                self.admin_hint = Some((d, pi));
+                self.port_admin_changed(d, pi);
+                self.admin_hint = None;
+            }
+        }
         if self.dev(d).kind.is_switch() {
             let rapid = self.dev(d).cfg.stp_mode == StpMode::Rapid;
             let max_age = if rapid { 6 * SEC } else { 20 * SEC };

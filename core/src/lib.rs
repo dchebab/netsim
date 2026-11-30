@@ -247,6 +247,7 @@ fn split_prefix(m: char, line: &str) -> (String, String, char) {
         for d in &list {
             let id = d.get("id").and_then(|x| x.as_f64()).unwrap_or(0.0) as usize;
             let Some(kind) = d.get("kind").and_then(|x| x.as_str()).and_then(Kind::parse) else { continue };
+            if id > 1000 { err("Device id too large."); return -1; }
             while n.devs.len() < id { n.devs.push(None); n.consoles.push(cli::Console::new(n.consoles.len(), Kind::Pc)); }
             let name = d.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
             let Ok(nid) = n.add_device(kind, &name) else { continue };

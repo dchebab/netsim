@@ -87,10 +87,12 @@ pub fn parse_list(s: &str, lo: u32, hi: u32) -> Option<Vec<u32>> {
             let b: u32 = b.trim().parse().ok()?;
             if a < lo || b > hi || a > b { return None; }
             for x in a..=b { out.push(x); }
+            if out.len() > 100_000 { return None; }
         } else {
             let a: u32 = piece.parse().ok()?;
             if a < lo || a > hi { return None; }
             out.push(a);
+            if out.len() > 100_000 { return None; }
         }
     }
     Some(out)

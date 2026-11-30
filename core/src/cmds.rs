@@ -20,13 +20,13 @@ pub const PATTERNS: &[(&str, &str)] = &[
     ("P", "clear ip nat translation *"), ("P", "clear ip ospf process"), ("P", "clear counters"),
     ("UP", "terminal length <0-512>"), ("UP", "terminal monitor"), ("P", "clock set <LINE>"),
     ("UP", "show version"), ("P", "show running-config"), ("P", "show running-config interface <IF>"), ("P", "show startup-config"),
-    ("UP", "show ip interface brief"), ("UP", "show ip interface"), ("UP", "show interfaces"), ("UP", "show interfaces <IF>"),
+    ("UP", "show ip interface brief"), ("UP", "show ip interface"), ("UP", "show ip interface <IF>"), ("UP", "show interfaces"), ("UP", "show interfaces <IF>"),
     ("UP", "show interfaces status"), ("UP", "show interfaces trunk"), ("UP", "show interfaces <IF> switchport"),
     ("UP", "show vlan"), ("UP", "show vlan brief"), ("UP", "show vlan id <1-4094>"),
     ("UP", "show mac address-table"), ("UP", "show mac address-table dynamic"), ("UP", "show mac address-table interface <IF>"),
     ("UP", "show mac address-table vlan <1-4094>"), ("UP", "show mac-address-table"),
     ("UP", "show spanning-tree"), ("UP", "show spanning-tree vlan <1-4094>"), ("UP", "show spanning-tree summary"),
-    ("UP", "show ip route"), ("UP", "show ip arp"), ("UP", "show arp"),
+    ("UP", "show ip route"), ("UP", "show ip route {connected|static|ospf}"), ("UP", "show ip arp"), ("UP", "show arp"),
     ("UP", "show cdp neighbors"), ("UP", "show cdp neighbors detail"), ("UP", "show cdp"),
     ("P", "show port-security"), ("P", "show port-security interface <IF>"), ("P", "show port-security address"),
     ("UP", "show ip ssh"), ("UP", "show ssh"), ("UP", "show users"),
@@ -34,7 +34,7 @@ pub const PATTERNS: &[(&str, &str)] = &[
     ("P", "show ip dhcp binding"), ("P", "show ip dhcp pool"), ("P", "show ip nat translations"),
     ("UP", "show ip ospf neighbor"), ("UP", "show ip ospf"), ("UP", "show ip protocols"),
     ("UP", "show clock"), ("UP", "show history"), ("UP", "show vtp status"), ("UP", "show flash:"), ("UP", "show flash"),
-    ("UP", "show dtp"),
+    ("UP", "show dtp"), ("P", "show errdisable recovery"), ("P", "show crypto key mypubkey rsa"),
     // global config
     ("C", "hostname <WORD>"), ("C", "hostname"),
     ("C", "enable secret <LINE>"), ("C", "enable secret"), ("C", "enable password <LINE>"), ("C", "enable password"),
@@ -56,18 +56,18 @@ pub const PATTERNS: &[(&str, &str)] = &[
     ("C", "spanning-tree portfast default"), ("C", "spanning-tree portfast bpduguard default"), ("C", "spanning-tree extend system-id"),
     ("C", "vtp mode {server|client|transparent}"), ("C", "vtp domain <WORD>"), ("C", "vtp password <WORD>"),
     ("C", "ip dhcp pool <WORD>"), ("C", "ip dhcp excluded-address <A.B.C.D> [<A.B.C.D>]"),
-    ("C", "access-list <1-199> <LINE>"), ("C", "access-list <1-199>"), ("C", "ip access-list {standard|extended} <WORD>"),
+    ("C", "access-list <1-2699> <LINE>"), ("C", "access-list <1-2699>"), ("C", "ip access-list {standard|extended} <WORD>"),
     ("C", "router ospf <1-65535>"),
     ("C", "ip nat inside source list <WORD> interface <IF> [overload]"), ("C", "ip nat inside source list <WORD> pool <WORD> [overload]"),
     ("C", "ip nat inside source static <A.B.C.D> <A.B.C.D>"), ("C", "ip nat pool <WORD> <A.B.C.D> <A.B.C.D> netmask <A.B.C.D>"),
-    ("C", "cdp run"), ("C", "login block-for <1-65535> attempts <1-65535> within <1-65535>"), ("C", "security passwords min-length <0-16>"),
+    ("C", "cdp run"), ("C", "errdisable recovery cause <WORD>"), ("C", "errdisable recovery interval <30-86400>"), ("C", "login block-for <1-65535> attempts <1-65535> within <1-65535>"), ("C", "security passwords min-length <0-16>"),
     ("C", "ip http server"), ("C", "ip http secure-server"), ("C", "mac address-table static <H.H.H> vlan <1-4094> interface <IF>"),
     ("C", "version <WORD>"), ("C", "ip cef"), ("C", "ipv6 cef"), ("C", "license <LINE>"), ("C", "ip classless"), ("C", "ip flow-export <LINE>"),
     ("C", "logging <LINE>"), ("C", "clock timezone <LINE>"), ("C", "boot-start-marker"), ("C", "boot-end-marker"),
     // interface
     ("IS", "description <LINE>"), ("IS", "description"), ("IS", "shutdown"),
     ("IS", "ip address <A.B.C.D> <A.B.C.D> [secondary]"), ("IS", "ip address dhcp"), ("IS", "ip address"),
-    ("I", "duplex {auto|full|half}"), ("I", "speed {10|100|1000|auto}"), ("I", "mdix auto"), ("I", "bandwidth <1-10000000>"),
+    ("I", "duplex {auto|full|half}"), ("I", "speed {10|100|1000|auto}"), ("I", "mdix auto"), ("IS", "bandwidth <1-10000000>"),
     ("I", "switchport"), ("I", "switchport mode {access|trunk}"), ("I", "switchport mode dynamic {auto|desirable}"), ("I", "switchport mode"),
     ("I", "switchport access vlan <1-4094>"), ("I", "switchport access vlan"),
     ("I", "switchport trunk native vlan <1-4094>"), ("I", "switchport trunk native vlan"),
@@ -81,7 +81,7 @@ pub const PATTERNS: &[(&str, &str)] = &[
     ("I", "spanning-tree portfast"), ("I", "spanning-tree portfast {trunk|disable}"), ("I", "spanning-tree bpduguard {enable|disable}"),
     ("I", "spanning-tree cost <1-200000000>"), ("I", "spanning-tree port-priority <0-240>"),
     ("IS", "ip helper-address <A.B.C.D>"), ("IS", "ip helper-address"), ("IS", "ip access-group <WORD> {in|out}"), ("IS", "ip nat {inside|outside}"),
-    ("I", "cdp enable"), ("IS", "ip ospf cost <1-65535>"),
+    ("I", "cdp enable"), ("IS", "ip redirects"), ("IS", "ip unreachables"), ("IS", "ip proxy-arp"), ("IS", "ip directed-broadcast"), ("I", "clock rate <1200-8000000>"), ("IS", "ip ospf cost <1-65535>"), ("IS", "ip ospf cost"), ("IS", "ip ospf hello-interval"), ("IS", "ip ospf dead-interval"), ("IS", "ip ospf priority"), ("IS", "ip ospf network"), ("IS", "bandwidth"), ("IS", "ip ospf hello-interval <1-65535>"), ("IS", "ip ospf dead-interval <1-65535>"), ("IS", "ip ospf priority <0-255>"), ("IS", "ip ospf network {point-to-point|broadcast}"),
     ("S", "encapsulation dot1Q <1-4094> [native]"),
     // line
     ("L", "password <LINE>"), ("L", "password"), ("L", "login"), ("L", "login local"),
@@ -137,7 +137,7 @@ pub fn kw_help(w: &str) -> String {
         "ospf" => "Open Shortest Path First (OSPF)", "area" => "Configure OSPF area", "router-id" => "router-id for this OSPF process",
         "passive-interface" => "Suppress routing updates on an interface", "rsa" => "Generate RSA keys", "generate" => "Generate new keys", "key" => "Long term key operations",
         "modulus" => "Provide number of modulus bits on the command line", "general-keys" => "Generate a general purpose RSA key pair for signing and encryption",
-        "domain-lookup" => "Enable IP Domain Name System hostname translation", "vtp" => "Configure global VTP state", "dynamic" => "Set trunking mode to dynamically negotiate access or trunk mode",
+        "connected" => "Show connected routes", "static" => "Show static routes", "mypubkey" => "Show public keys associated with my keys", "domain-lookup" => "Enable IP Domain Name System hostname translation", "vtp" => "Configure global VTP state", "dynamic" => "Set trunking mode to dynamically negotiate access or trunk mode",
         "auto" => "Set trunking mode dynamic negotiation parameter to AUTO", "desirable" => "Set trunking mode dynamic negotiation parameter to DESIRABLE",
         "summary" => "Summary of port states", "neighbors" => "CDP neighbor entries", "detail" => "Show detailed information", "dynamic-entries" => "",
         "status" => "Show interface line status", "trunk" | "users" => "Display information about terminal lines", "history" => "Display the session command history",
@@ -179,6 +179,32 @@ pub fn exec_line(sim: &mut Sim, s: &mut Session, line: &str, out: &mut String) {
     if trimmed.is_empty() { return; }
     let plen = prompt(sim, s).len();
     if s.mode.is_config() && (trimmed.starts_with('!') || trimmed == "Building configuration..." || trimmed.starts_with("Current configuration")) { return; }
+    // output modifiers: show ... | include|exclude|begin|section <text>
+    if let Some(bar) = line.find('|') {
+        let left = line[..bar].trim_end();
+        let lt = tokenize(left);
+        let mut k = 0;
+        if s.mode.is_config() && lt.first().map_or(false, |t| t.0.eq_ignore_ascii_case("do")) { k = 1; }
+        let is_show = lt.get(k).map_or(false, |t| t.0.len() >= 2 && "show".starts_with(&t.0.to_ascii_lowercase()));
+        if is_show && !left.is_empty() {
+            let spec = line[bar + 1..].trim();
+            let mut parts = spec.splitn(2, char::is_whitespace);
+            let kind = parts.next().unwrap_or("").to_ascii_lowercase();
+            let pat = parts.next().unwrap_or("").trim().to_string();
+            let known = ["include", "exclude", "begin", "section"].iter().find(|w| !kind.is_empty() && w.starts_with(kind.as_str()));
+            let Some(known) = known else {
+                let off = line.len() - spec.len();
+                out.push_str(&format!("{}^\n% Invalid input detected at '^' marker.\n\n", " ".repeat(plen + off)));
+                return;
+            };
+            if pat.is_empty() { out.push_str("% Incomplete command.\n\n"); return; }
+            let mut tmp = String::new();
+            exec_line(sim, s, left, &mut tmp);
+            if tmp.trim_start().starts_with('%') || tmp.trim_start().starts_with('^') { out.push_str(&tmp); return; }
+            out.push_str(&filter_output(&tmp, known, &pat));
+            return;
+        }
+    }
     let toks = tokenize(line);
     let first = toks[0].0.to_ascii_lowercase();
     // "do" in config modes
@@ -202,6 +228,55 @@ pub fn exec_line(sim: &mut Sim, s: &mut Session, line: &str, out: &mut String) {
     }
     let mc = s.mode.key();
     run_line(sim, s, line, line, mc, false, 0, plen, out);
+}
+
+// minimal regex (Kernighan-Pike: literals, ., *, ^, $) with | alternation and an optional (...) wrapper
+fn re_here(re: &[char], t: &[char]) -> bool {
+    if re.is_empty() { return true; }
+    if re.len() >= 2 && re[1] == '*' { return re_star(re[0], &re[2..], t); }
+    if re[0] == '$' && re.len() == 1 { return t.is_empty(); }
+    if !t.is_empty() && (re[0] == '.' || re[0] == t[0]) { return re_here(&re[1..], &t[1..]); }
+    false
+}
+fn re_star(c: char, re: &[char], t: &[char]) -> bool {
+    let mut i = 0;
+    loop {
+        if re_here(re, &t[i..]) { return true; }
+        if i < t.len() && (c == '.' || t[i] == c) { i += 1; } else { return false; }
+    }
+}
+fn re_search(re: &str, text: &str) -> bool {
+    let re: Vec<char> = re.chars().collect(); let t: Vec<char> = text.chars().collect();
+    if re.first() == Some(&'^') { return re_here(&re[1..], &t); }
+    (0..=t.len()).any(|i| re_here(&re, &t[i..]))
+}
+fn pipe_match(line: &str, pat: &str) -> bool {
+    let p = pat.trim();
+    let p = p.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(p);
+    p.split('|').any(|alt| re_search(alt, line))
+}
+fn filter_output(text: &str, kind: &str, pat: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut o = String::new();
+    match kind {
+        "include" => for l in &lines { if pipe_match(l, pat) { o.push_str(l); o.push('\n'); } },
+        "exclude" => for l in &lines { if !pipe_match(l, pat) { o.push_str(l); o.push('\n'); } },
+        "begin" => { let mut on = false; for l in &lines { if !on && pipe_match(l, pat) { on = true; } if on { o.push_str(l); o.push('\n'); } } }
+        _ => {
+            let mut i = 0;
+            while i < lines.len() {
+                let mut j = i + 1;
+                while j < lines.len() && (lines[j].starts_with(' ') ) { j += 1; }
+                if pipe_match(lines[i], pat) { for l in &lines[i..j] { o.push_str(l); o.push('\n'); } }
+                else {
+                    let hits: Vec<&&str> = lines[i + 1..j].iter().filter(|l| pipe_match(l, pat)).collect();
+                    if !hits.is_empty() { o.push_str(lines[i]); o.push('\n'); for l in hits { o.push_str(l); o.push('\n'); } }
+                }
+                i = j;
+            }
+        }
+    }
+    o
 }
 
 fn run_line(sim: &mut Sim, s: &mut Session, full: &str, cmd: &str, mc: char, neg: bool, skip: usize, plen: usize, out: &mut String) {
@@ -339,7 +414,7 @@ pub fn run(c: &mut Ctx, pat: &str) {
         "service password-encryption" => { let n = neg; c.devm().cfg.pw_encryption = !n; c.changed(); }
         "service timestamps <LINE>" | "version <WORD>" | "ip cef" | "ipv6 cef" | "license <LINE>" | "ip classless" | "ip flow-export <LINE>"
             | "logging <LINE>" | "clock timezone <LINE>" | "boot-start-marker" | "boot-end-marker" | "spanning-tree extend system-id" | "mdix auto"
-            | "bandwidth <1-10000000>" | "log-adjacency-changes" | "ip http secure-server" => {}
+            | "log-adjacency-changes" | "ip http secure-server" => {}
         "ip http server" => { let n = neg; c.devm().cfg.http_server = !n; }
         "banner motd <LINE>" | "banner motd" | "banner login <LINE>" | "banner login" => {
             let kind = if pat.contains("motd") { "motd" } else { "login" };
@@ -543,15 +618,21 @@ pub fn run(c: &mut Ctx, pat: &str) {
             if neg { c.devm().cfg.dhcp_excluded.retain(|x| *x != (a, b)); } else { c.devm().cfg.dhcp_excluded.push((a, b)); }
             c.changed();
         }
-        "access-list <1-199> <LINE>" | "access-list <1-199>" => {
+        "access-list <1-2699> <LINE>" | "access-list <1-2699>" => {
             let num = c.a(0).to_string();
             let n: u32 = num.parse().unwrap_or(0);
             if neg { c.devm().cfg.acls.remove(&num); c.changed(); return; }
             if c.args.len() < 2 { c.incomplete(); return; }
-            let ext = n >= 100;
-            if (100..=199).contains(&n) == false && n > 99 { c.invalid(1); return; }
+            let ext = (100..=199).contains(&n) || (2000..=2699).contains(&n);
+            if n > 99 && !ext && !(1300..=1999).contains(&n) { c.invalid(1); return; }
             let text = c.a(1).to_string();
-            match parse_acl_entry(&text, ext) {
+            let is_remark = text.split_whitespace().next().map_or(false, |w| w.eq_ignore_ascii_case("remark"));
+            let parsed = if is_remark {
+                let body = text.trim_start()[6..].trim().to_string();
+                if body.is_empty() { c.incomplete(); return; }
+                Ok(AclEntry { seq: 0, permit: true, proto: AclProto::Ip, src: (0, 0), sport: PortMatch::Any, dst: (0, 0), dport: PortMatch::Any, extended: ext, established: false, icmp_type: None, log: false, remark: Some(body), hits: 0 })
+            } else { parse_acl_entry(&text, ext) };
+            match parsed {
                 Ok(mut e) => {
                     let dm = c.devm();
                     let acl = dm.cfg.acls.entry(num.clone()).or_insert(Acl { name: num, extended: ext, named: false, entries: vec![] });
@@ -581,7 +662,11 @@ pub fn run(c: &mut Ctx, pat: &str) {
         p if p.starts_with("ip nat inside source list") => {
             let acl = c.a(0).to_string();
             let mut r = NatRule { acl, pool: None, iface: None, overload: p.ends_with("overload") };
-            if p.contains("interface") { r.iface = Some(c.a(1).to_string()); r.overload = true; } else { r.pool = Some(c.a(1).to_string()); }
+            if p.contains("interface") {
+                let dev = c.dev();
+                match l3::find_l3_by_name(dev, c.a(1)) { Some(rf) => r.iface = Some(dev.if_name(rf)), None => { c.invalid(5); return; } }
+                r.overload = true;
+            } else { r.pool = Some(c.a(1).to_string()); }
             let dm = c.devm();
             dm.cfg.nat_rules.retain(|x| x.acl != r.acl);
             if !neg { c.devm().cfg.nat_rules.push(r); }
@@ -597,6 +682,36 @@ pub fn run(c: &mut Ctx, pat: &str) {
             let p = NatPool { name: c.a(0).to_string(), start: c.ip(1), end: c.ip(2), mask: c.ip(3) };
             c.devm().cfg.nat_pools.retain(|x| x.name != p.name);
             if !neg { c.devm().cfg.nat_pools.push(p); }
+            c.changed();
+        }
+        "ip redirects" | "ip unreachables" | "ip proxy-arp" | "ip directed-broadcast" | "clock rate <1200-8000000>" => {
+            let default_on = pat != "ip directed-broadcast" && !pat.starts_with("clock");
+            let line = if pat.starts_with("clock") { format!("clock rate {}", c.a(0)) } else { pat.to_string() };
+            let off = format!("no {}", pat);
+            for r in cur_refs(c) {
+                if let Some(l) = c.devm().l3_mut(r) {
+                    l.extra.retain(|x| *x != line && *x != off && !(pat.starts_with("clock") && x.starts_with("clock rate")));
+                    if default_on && neg { l.extra.push(off.clone()); }
+                    if !default_on && !neg { l.extra.push(line.clone()); }
+                }
+            }
+            c.changed();
+        }
+        "errdisable recovery cause <WORD>" => {
+            if !c.dev().kind.is_switch() { c.invalid(0); return; }
+            let w = c.a(0).to_ascii_lowercase();
+            const CAUSES: [&str; 22] = ["all", "arp-inspection", "bpduguard", "channel-misconfig", "dhcp-rate-limit", "dtp-flap", "gbic-invalid", "inline-power", "l2ptguard", "link-flap", "mac-limit", "loopback", "pagp-flap", "port-mode-failure", "pppoe-ia-rate-limit", "psecure-violation", "security-violation", "sfp-config-mismatch", "storm-control", "udld", "unicast-flood", "vmps"];
+            let Some(cause) = CAUSES.iter().find(|x| **x == w) else { c.invalid(3); return };
+            let cause = cause.to_string();
+            let dm = c.devm();
+            dm.cfg.errdisable_causes.retain(|x| *x != cause);
+            if !neg { dm.cfg.errdisable_causes.push(cause); }
+            c.changed();
+        }
+        "errdisable recovery interval <30-86400>" => {
+            if !c.dev().kind.is_switch() { c.invalid(0); return; }
+            let v = c.n(0) as u32;
+            c.devm().cfg.errdisable_interval = if neg { None } else { Some(v) };
             c.changed();
         }
         "cdp run" => { let n = neg; c.devm().cfg.cdp_run = !n; }
@@ -890,7 +1005,23 @@ pub fn run(c: &mut Ctx, pat: &str) {
             c.changed();
         }
         "cdp enable" => { let n = neg; for p in cur_ports(c) { c.devm().ports[p].cdp = !n; } }
-        "ip ospf cost <1-65535>" => {}
+        "ip ospf cost <1-65535>" | "ip ospf hello-interval <1-65535>" | "ip ospf dead-interval <1-65535>" | "ip ospf priority <0-255>" | "ip ospf network point-to-point" | "ip ospf network broadcast" | "bandwidth <1-10000000>"
+            | "ip ospf cost" | "ip ospf hello-interval" | "ip ospf dead-interval" | "ip ospf priority" | "ip ospf network" | "bandwidth" => {
+            if !neg && !pat.ends_with('>') && !pat.ends_with("point-to-point") && !pat.ends_with("broadcast") { c.incomplete(); return; }
+            let words: Vec<&str> = pat.split_whitespace().collect();
+            let numeric = pat.ends_with('>');
+            let prefix = words[..words.len() - if numeric { 1 } else { 0 }].join(" ");
+            let line = if numeric { format!("{} {}", prefix, c.a(0)) } else { pat.to_string() };
+            let prefix = if pat.starts_with("ip ospf network") { "ip ospf network".to_string() } else { prefix };
+            for r in cur_refs(c) {
+                if let Some(l) = c.devm().l3_mut(r) {
+                    l.extra.retain(|x| !(x == &prefix || x.starts_with(&format!("{} ", prefix))));
+                    if !neg { l.extra.push(line.clone()); }
+                }
+            }
+            c.changed();
+            crate::ospf::ospf_recompute_all(c.sim);
+        }
         "encapsulation dot1Q <1-4094>" | "encapsulation dot1Q <1-4094> native" => {
             let v = c.n(0) as u16;
             let native = pat.ends_with("native");
@@ -999,7 +1130,7 @@ pub fn run(c: &mut Ctx, pat: &str) {
             let action = if pat.contains("permit") { "permit" } else if pat.contains("deny") { "deny" } else { "remark" };
             let body = c.a(if has_seq { 1 } else { 0 }).to_string();
             let text = format!("{} {}", action, body);
-            let entry = if action == "remark" { Ok(AclEntry { seq: 0, permit: true, proto: AclProto::Ip, src: (0, 0), sport: PortMatch::Any, dst: (0, 0), dport: PortMatch::Any, extended: ext, established: false, icmp_type: None, remark: Some(body.clone()), hits: 0 }) } else { parse_acl_entry(&text, ext) };
+            let entry = if action == "remark" { Ok(AclEntry { seq: 0, permit: true, proto: AclProto::Ip, src: (0, 0), sport: PortMatch::Any, dst: (0, 0), dport: PortMatch::Any, extended: ext, established: false, icmp_type: None, log: false, remark: Some(body.clone()), hits: 0 }) } else { parse_acl_entry(&text, ext) };
             match entry {
                 Ok(mut e) => {
                     let acl = c.devm().cfg.acls.get_mut(&name).unwrap();
@@ -1162,7 +1293,7 @@ pub fn parse_acl_entry(text: &str, ext: bool) -> Result<AclEntry, usize> {
     let mut i = 0;
     let permit = match t.get(0).map(|s| s.as_str()) { Some(x) if "permit".starts_with(x) => true, Some(x) if "deny".starts_with(x) => false, _ => return Err(0) };
     i += 1;
-    let mut e = AclEntry { seq: 0, permit, proto: AclProto::Ip, src: (0, 0), sport: PortMatch::Any, dst: (0, 0), dport: PortMatch::Any, extended: ext, established: false, icmp_type: None, remark: None, hits: 0 };
+    let mut e = AclEntry { seq: 0, permit, proto: AclProto::Ip, src: (0, 0), sport: PortMatch::Any, dst: (0, 0), dport: PortMatch::Any, extended: ext, established: false, icmp_type: None, log: false, remark: None, hits: 0 };
     if ext {
         e.proto = match t.get(i).map(|s| s.as_str()) { Some("ip") => AclProto::Ip, Some("icmp") => AclProto::Icmp, Some("tcp") => AclProto::Tcp, Some("udp") => AclProto::Udp, None => return Err(i), _ => return Err(i) };
         i += 1;
@@ -1200,12 +1331,12 @@ pub fn parse_acl_entry(text: &str, ext: bool) -> Result<AclEntry, usize> {
             match x.as_str() {
                 "established" if e.proto == AclProto::Tcp => e.established = true,
                 "echo" | "echo-reply" | "unreachable" | "time-exceeded" if e.proto == AclProto::Icmp => e.icmp_type = Some(x.clone()),
-                "log" => {}
+                "log" => e.log = true,
                 _ => return Err(i),
             }
             i += 1;
         }
-    } else if i < t.len() && t[i] != "log" { return Err(i); }
+    } else if i < t.len() { if t[i] == "log" && i + 1 == t.len() { e.log = true; } else { return Err(i); } }
     Ok(e)
 }
 

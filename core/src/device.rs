@@ -58,6 +58,7 @@ pub struct L3 {
     pub acl_in: Option<String>,
     pub acl_out: Option<String>,
     pub nat: u8, // 0 none, 1 inside, 2 outside
+    pub extra: Vec<String>, // accepted settings with no simulated effect, shown in running-config
 }
 
 #[derive(Clone)]
@@ -89,6 +90,7 @@ pub struct Port {
     pub cdp: bool,
     // runtime
     pub err_disabled: Option<String>,
+    pub err_since: u64,
     pub line_up: bool,
     pub link_up: bool,
     pub oper_trunk: bool,
@@ -106,7 +108,7 @@ impl Port {
             switchport, mode: SwMode::DynAuto, mode_set: false, access_vlan: 1, native: 1, allowed: VlanSet::all(),
             nonegotiate: false, voice_vlan: None, encap: Encap::Auto, portfast: None, bpduguard: None, stp_prio: 128, stp_cost: None,
             psec: PortSec::default(), l3: L3::default(), cdp: true,
-            err_disabled: None, line_up: false, link_up: false, oper_trunk: false, link_since: 0, got_rapid_bpdu: false, edge_lost: false,
+            err_disabled: None, err_since: 0, line_up: false, link_up: false, oper_trunk: false, link_since: 0, got_rapid_bpdu: false, edge_lost: false,
             rx_pkts: 0, tx_pkts: 0,
         }
     }
@@ -168,6 +170,7 @@ pub struct AclEntry {
     pub extended: bool,
     pub established: bool,
     pub icmp_type: Option<String>,
+    pub log: bool,
     pub remark: Option<String>,
     pub hits: u64,
 }
@@ -218,6 +221,8 @@ pub struct DevCfg {
     pub vty_count: usize, // 5 (0-4) unless "line vty 5 15" touched
     pub rsa_bits: Option<u32>,
     pub ssh_version: Option<u8>,
+    pub errdisable_causes: Vec<String>,
+    pub errdisable_interval: Option<u32>,
     pub ssh_timeout: Option<u32>,
     pub ssh_retries: Option<u32>,
     pub vlans: BTreeMap<u16, String>,
@@ -337,7 +342,7 @@ impl Device {
             routes: vec![], users: vec![],
             con: Line::new(LoginMode::None), aux: Line::new(LoginMode::None),
             vty: (0..16).map(|_| Line::new(LoginMode::Line)).collect(), vty_count: 5,
-            rsa_bits: None, ssh_version: None, ssh_timeout: None, ssh_retries: None,
+            rsa_bits: None, ssh_version: None, errdisable_causes: vec![], errdisable_interval: None, ssh_timeout: None, ssh_retries: None,
             vlans, vlan_shut: vec![], stp_mode: StpMode::Pvst, stp_prio: BTreeMap::new(), stp_root: BTreeMap::new(),
             portfast_default: false, bpduguard_default: false, vtp_mode: "server".into(), vtp_domain: None, vtp_password: None,
             dhcp_pools: vec![], dhcp_excluded: vec![], acls: BTreeMap::new(), cdp_run: true, ospf: vec![],

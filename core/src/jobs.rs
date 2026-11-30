@@ -51,6 +51,8 @@ fn ping_send(sim: &mut Sim, id: u64) {
         (j.origin, *dst, *seq, *src, *timeout, style.clone())
     };
     let host = sim.dev(origin).kind.is_host();
+    // loopback: always answers locally
+    if dst >> 24 == 127 { ping_result(sim, id, 0, dst, if host { 128 } else { 255 }); return; }
     // a host with no usable route fails immediately, like Windows
     if host && crate::l3::lookup(sim, origin, dst).is_none() && sim.dev(origin).owns_ip(dst).is_none() {
         let j = sim.jobs[i].clone();
@@ -85,7 +87,7 @@ fn ping_result(sim: &mut Sim, id: u64, kind: u8, from: u32, ttl: u8) {
     let win = *style == Style::Win;
     if let JobKind::Ping { ok, recv_any, waiting, rtts, .. } = &mut sim.jobs[i].kind {
         *waiting = false;
-        if kind == 0 { *ok += 1; rtts.push(ms); }
+        if kind == 0 { *ok += 1; if rtts.len() < 10_000 { rtts.push(ms); } }
         if kind == 0 || (win && (kind == 1 || kind == 2)) { *recv_any += 1; }
     }
     // next probe: IOS immediately after a reply, Windows one second after the previous send

@@ -146,6 +146,7 @@ pub fn import(text: &str) -> Result<Sim, String> {
             let id: usize = it.next().and_then(|x| x.parse().ok()).ok_or("bad device line")?;
             let k = it.next().and_then(char_kind).ok_or("bad device kind")?;
             let name = it.next().unwrap_or("").to_string();
+            if id > 1000 { return Err("device id too large".into()); }
             while n.devs.len() < id { n.devs.push(None); n.consoles.push(crate::cli::Console::new(n.consoles.len(), Kind::Pc)); }
             let nid = n.add_device(k, &name)?;
             cur = Some(nid);

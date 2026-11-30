@@ -26,10 +26,12 @@ pub fn show(sim: &mut Sim, d: usize, pat: &str, args: &[String], sess: &Session)
         },
         "show version" => show_version(sim, d),
         "show ip interface brief" => ip_int_brief(sim, d),
-        "show ip interface" => {
+        "show ip interface" | "show ip interface <IF>" => {
             let dev = sim.dev(d);
             let mut o = String::new();
+            let only = if pat.ends_with("<IF>") { match l3::find_l3_by_name(dev, &a0) { Some(r) => Some(r), None => return "% Invalid input detected at '^' marker.\n".into() } } else { None };
             for r in dev.l3_ifaces() {
+                if only.map_or(false, |x| x != r) { continue; }
                 let (st, pr) = if_status(sim, d, r);
                 o.push_str(&format!("{} is {}, line protocol is {}\n", dev.if_name(r), st, pr));
                 match dev.l3(r).and_then(|l| l.ip) {
@@ -38,9 +40,13 @@ pub fn show(sim: &mut Sim, d: usize, pat: &str, args: &[String], sess: &Session)
                 }
                 if let Some(l) = dev.l3(r) {
                     if l.ip.is_some() {
-                        for h in &l.helpers { o.push_str(&format!("  Helper address is {}\n", ip_str(*h))); }
+                        o.push_str("  MTU is 1500 bytes\n");
+                        if l.helpers.is_empty() { o.push_str("  Helper address is not set\n"); }
+                        else if l.helpers.len() == 1 { o.push_str(&format!("  Helper address is {}\n", ip_str(l.helpers[0]))); }
+                        else { o.push_str("  Helper addresses are"); for (i, h) in l.helpers.iter().enumerate() { o.push_str(&format!("{}{}\n", if i == 0 { " " } else { "                     " }, ip_str(*h))); } }
+                        o.push_str("  Directed broadcast forwarding is disabled\n");
                         o.push_str(&format!("  Outgoing access list is {}\n  Inbound  access list is {}\n", l.acl_out.clone().unwrap_or_else(|| "not set".into()), l.acl_in.clone().unwrap_or_else(|| "not set".into())));
-                        o.push_str("  Proxy ARP is enabled\n");
+                        o.push_str(if l.extra.iter().any(|x| x == "no ip proxy-arp") { "  Proxy ARP is disabled\n" } else { "  Proxy ARP is enabled\n" });
                     }
                 }
             }
@@ -56,7 +62,10 @@ pub fn show(sim: &mut Sim, d: usize, pat: &str, args: &[String], sess: &Session)
         "show spanning-tree" => show_stp(sim, d, None),
         "show spanning-tree vlan <1-4094>" => show_stp(sim, d, a0.parse().ok()),
         "show spanning-tree summary" => stp_summary(sim, d),
-        "show ip route" => show_ip_route(sim, d),
+        "show ip route" => show_ip_route(sim, d, None),
+        "show ip route connected" => show_ip_route(sim, d, Some("connected")),
+        "show ip route static" => show_ip_route(sim, d, Some("static")),
+        "show ip route ospf" => show_ip_route(sim, d, Some("ospf")),
         "show ip arp" | "show arp" => show_arp(sim, d),
         "show cdp neighbors" => cdp_neighbors(sim, d, false),
         "show cdp neighbors detail" => cdp_neighbors(sim, d, true),
@@ -68,6 +77,44 @@ pub fn show(sim: &mut Sim, d: usize, pat: &str, args: &[String], sess: &Session)
             let c = &sim.dev(d).cfg;
             if c.rsa_bits.is_none() { "SSH Disabled - version 1.99\n%Please create RSA keys to enable SSH (and of atleast 768 bits for SSH v2).\nAuthentication timeout: 120 secs; Authentication retries: 3\n".into() }
             else { format!("SSH Enabled - version {}\nAuthentication timeout: {} secs; Authentication retries: {}\n", match c.ssh_version { Some(2) => "2.0", Some(1) => "1.5", _ => "1.99" }, c.ssh_timeout.unwrap_or(120), c.ssh_retries.unwrap_or(3)) }
+        }
+        "show errdisable recovery" => {
+            let dev = sim.dev(d);
+            if !dev.kind.is_switch() { return "% Invalid input detected at '^' marker.\n".into(); }
+            let c = &dev.cfg;
+            let mut o = String::from("ErrDisable Reason            Timer Status\n-----------------            --------------\n");
+            for r in ["arp-inspection", "bpduguard", "channel-misconfig", "dhcp-rate-limit", "dtp-flap", "gbic-invalid", "inline-power", "l2ptguard", "link-flap", "mac-limit", "loopback", "pagp-flap", "port-mode-failure", "pppoe-ia-rate-limit", "psecure-violation", "security-violation", "sfp-config-mismatch", "storm-control", "udld", "unicast-flood", "vmps"] {
+                let on = c.errdisable_causes.iter().any(|x| x == r || x == "all");
+                o.push_str(&format!("{}{}\n", pad(r, 29), if on { "Enabled" } else { "Disabled" }));
+            }
+            let iv = c.errdisable_interval.unwrap_or(300);
+            o.push_str(&format!("\nTimer interval: {} seconds\n", iv));
+            let pend: Vec<&Port> = dev.ports.iter().filter(|p| p.err_disabled.as_ref().map_or(false, |r| c.errdisable_causes.iter().any(|x| x == r || x == "all"))).collect();
+            if !pend.is_empty() {
+                o.push_str("\nInterfaces that will be enabled at the next timeout:\n\nInterface      Errdisable reason      Time left(sec)\n---------    ---------------------    --------------\n");
+                for p in pend {
+                    let left = (iv as u64).saturating_sub(sim.now.saturating_sub(p.err_since) / SEC);
+                    o.push_str(&format!("{}{}{}\n", pad(&short_name2(&p.name), 13), pad(p.err_disabled.as_deref().unwrap_or(""), 25), left));
+                }
+            }
+            o
+        }
+        "show crypto key mypubkey rsa" => {
+            let dev = sim.dev(d);
+            let Some(bits) = dev.cfg.rsa_bits else { return String::new() };
+            let name = match &dev.cfg.domain { Some(dn) if !dn.is_empty() => format!("{}.{}", dev.name(), dn), _ => dev.name().to_string() };
+            let mut o = format!("% Key pair was generated at: 0:0:22 UTC Mar 1 1993\nKey name: {}\n Storage Device: not specified\n Usage: General Purpose Key\n Key is not exportable.\n Key Data:\n", name);
+            let mut seed: u32 = 0x9e3779b9 ^ bits;
+            for b in name.bytes() { seed = seed.wrapping_mul(16777619) ^ b as u32; }
+            let words = (bits as usize / 32) + 10;
+            let mut line = String::from(" ");
+            for i in 0..words {
+                let w = if i == 0 { 0x30820000 | (bits + 38) } else { seed = seed.wrapping_mul(1664525).wrapping_add(1013904223); seed };
+                line.push_str(&format!(" {:08X}", w));
+                if (i + 1) % 8 == 0 { o.push_str(&line); o.push('\n'); line = String::from(" "); }
+            }
+            if line.len() > 1 { o.push_str(&line); o.push('\n'); }
+            o
         }
         "show ssh" => {
             let mut o = String::from("%No SSHv1 server connections running.\n");
@@ -99,9 +146,10 @@ pub fn show(sim: &mut Sim, d: usize, pat: &str, args: &[String], sess: &Session)
             for p in &dev.cfg.dhcp_pools {
                 let leased = dev.dhcp_bindings.iter().filter(|b| b.pool == p.name).count();
                 let total = p.network.map(|(_, m)| (!m).saturating_sub(1)).unwrap_or(0);
-                o.push_str(&format!("\nPool {} :\n Utilization mark (high/low)    : 100 / 0\n Subnet size (first/next)       : 0 / 0 \n Total addresses                : {}\n Leased addresses               : {}\n Excluded addresses             : {}\n Pending event                  : none\n", p.name, total, leased, dev.cfg.dhcp_excluded.len()));
+                let excl: u32 = p.network.map(|(n, m)| dev.cfg.dhcp_excluded.iter().map(|(lo, hi)| { let (lo, hi) = ((*lo).max(n + 1), (*hi).min((n | !m) - 1)); if hi >= lo { hi - lo + 1 } else { 0 } }).sum()).unwrap_or(0);
+                o.push_str(&format!("\nPool {} :\n Utilization mark (high/low)    : 100 / 0\n Subnet size (first/next)       : 0 / 0 \n Total addresses                : {}\n Leased addresses               : {}\n Excluded addresses             : {}\n Pending event                  : none\n", p.name, total, leased, excl));
                 if let Some((n, m)) = p.network {
-                    o.push_str(&format!("\n 1 subnet is currently in the pool\n Current index        IP address range                    Leased/Excluded/Total\n {:<20} {:<15} - {:<15}   {} / {} / {}\n", ip_str(n + 1), ip_str(n + 1), ip_str((n | !m) - 1), leased, 0, total));
+                    o.push_str(&format!("\n 1 subnet is currently in the pool\n Current index        IP address range                    Leased/Excluded/Total\n {:<20} {:<15} - {:<15}   {} / {} / {}\n", ip_str(n + 1), ip_str(n + 1), ip_str((n | !m) - 1), leased, excl, total));
                 }
             }
             o
@@ -115,8 +163,20 @@ pub fn show(sim: &mut Sim, d: usize, pat: &str, args: &[String], sess: &Session)
         }
         "show ip ospf neighbor" => {
             let mut o = String::from("\n\nNeighbor ID     Pri   State           Dead Time   Address         Interface\n");
+            let dev = sim.dev(d);
             for a in sim.ospf_adj.iter().filter(|a| a.dev == d) {
-                o.push_str(&format!("{:<16}{:>3}   {:<16}00:00:3{}    {:<16}{}\n", ip_str(a.nbr_rid), 1, "FULL/DR", 5, ip_str(a.nbr_ip), sim.dev(d).if_name(a.iface)));
+                // elect DR/BDR on this segment: highest priority, then router id (priority 0 never)
+                let mut cands: Vec<(u32, u32, bool)> = vec![(crate::ospf::ospf_priority(dev, a.iface), dev.cfg.ospf.first().map_or(0, |o| crate::ospf::router_id(dev, o)), true)];
+                for b in sim.ospf_adj.iter().filter(|b| b.dev == d && b.iface == a.iface) { cands.push((crate::ospf::ospf_priority(sim.dev(b.nbr), b.nbr_iface), b.nbr_rid, false)); }
+                cands.retain(|c| c.0 > 0);
+                cands.sort_by(|x, y| (y.0, y.1).cmp(&(x.0, x.1)));
+                let npri = crate::ospf::ospf_priority(sim.dev(a.nbr), a.nbr_iface);
+                let role = |rid: u32, me: bool| -> &'static str { match cands.iter().position(|c| c.1 == rid && c.2 == me) { Some(0) => "DR", Some(1) => "BDR", _ => "DROTHER" } };
+                let myrole = role(dev.cfg.ospf.first().map_or(0, |o| crate::ospf::router_id(dev, o)), true);
+                let nrole = role(a.nbr_rid, false);
+                let st = if crate::ospf::ospf_p2p(dev, a.iface) && crate::ospf::ospf_p2p(sim.dev(a.nbr), a.nbr_iface) { "FULL/  -".to_string() }
+                    else if myrole == "DROTHER" && nrole == "DROTHER" { "2WAY/DROTHER".to_string() } else { format!("FULL/{}", nrole) };
+                o.push_str(&format!("{:<16}{:>3}   {:<16}00:00:3{}    {:<16}{}\n", ip_str(a.nbr_rid), npri, st, 5, ip_str(a.nbr_ip), dev.if_name(a.iface)));
             }
             o
         }
@@ -261,7 +321,7 @@ fn int_status(sim: &Sim, d: usize) -> String {
         let vlan = if !p.switchport { "routed".to_string() } else if p.oper_trunk { "trunk".into() } else { p.access_vlan.to_string() };
         let ty = if p.gig { "10/100/1000BaseTX" } else { "10/100BaseTX" };
         let (dup, sp) = if p.link_up { (if p.duplex == "auto" { "a-full".to_string() } else { p.duplex.clone() }, if p.speed == "auto" { if p.gig { "a-1000".to_string() } else { "a-100".into() } } else { p.speed.clone() }) } else { (p.duplex.clone(), p.speed.clone()) };
-        o.push_str(&format!("{}{}{}{}{}{}{}\n", pad(&short_name2(&p.name), 10), pad(&p.desc.chars().take(18).collect::<String>(), 19), pad(port_status_word(sim, d, i), 13), pad(&vlan, 11), pad(&dup, 8), pad(&sp, 6), ty));
+        o.push_str(&format!("{}{}{}{}{}{}{}\n", pad(&short_name2(&p.name), 10), pad(&p.desc.chars().take(18).collect::<String>(), 19), pad(port_status_word(sim, d, i), 13), pad(&vlan, 11), pad(&dup, 8), pad(&sp, if sp.len() >= 6 { 7 } else { 6 }), ty));
     }
     o
 }
@@ -305,6 +365,7 @@ fn int_switchport(sim: &Sim, d: usize, p: usize) -> String {
 fn show_vlan(sim: &Sim, d: usize, full: bool, only: Option<u16>) -> String {
     let dev = sim.dev(d);
     if !dev.kind.is_switch() { return "% Invalid input detected at '^' marker.\n".into(); }
+    if let Some(x) = only { if !dev.cfg.vlans.contains_key(&x) { return format!("VLAN id {} not found in current VLAN database\n", x); } }
     let mut o = String::from("\nVLAN Name                             Status    Ports\n---- -------------------------------- --------- -------------------------------\n");
     for (v, name) in &dev.cfg.vlans {
         if let Some(x) = only { if *v != x { continue; } }
@@ -397,15 +458,19 @@ fn stp_summary(sim: &Sim, d: usize) -> String {
     o
 }
 
-fn show_ip_route(sim: &Sim, d: usize) -> String {
+fn show_ip_route(sim: &Sim, d: usize, filt: Option<&str>) -> String {
     let dev = sim.dev(d);
     let mut o = String::from("Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP\n       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area\n       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2\n       E1 - OSPF external type 1, E2 - OSPF external type 2, E - EGP\n       i - IS-IS, L1 - IS-IS level-1, L2 - IS-IS level-2, ia - IS-IS inter area\n       * - candidate default, U - per-user static route, o - ODR\n       P - periodic downloaded static route\n\n");
     if !dev.routes_enabled() {
         return match dev.cfg.default_gateway { Some(g) => format!("Default gateway is {}\n\nHost               Gateway           Last Use    Total Uses  Interface\nICMP redirect cache is empty\n", ip_str(g)), None => "Default gateway is not set\n\nHost               Gateway           Last Use    Total Uses  Interface\nICMP redirect cache is empty\n".into() };
     }
-    let table = l3::route_table(sim, d);
+    let mut table = l3::route_table(sim, d);
+    let gw_full = table.iter().find(|r| r.net == 0 && r.mask == 0).cloned();
+    if let Some(f) = filt {
+        table.retain(|r| match f { "connected" => r.code == "C" || r.code == "L", "static" => r.code.starts_with('S'), _ => r.code.starts_with('O') });
+    }
     let def = table.iter().find(|r| r.net == 0 && r.mask == 0);
-    match def {
+    match &gw_full {
         Some(r) => o.push_str(&format!("Gateway of last resort is {} to network 0.0.0.0\n\n", r.nh.map(ip_str).unwrap_or_else(|| "0.0.0.0".into()))),
         None => o.push_str("Gateway of last resort is not set\n\n"),
     }
@@ -541,12 +606,14 @@ pub fn acl_entry_text(e: &AclEntry) -> String {
     if let Some(r) = &e.remark { return format!("remark {}", r); }
     let act = if e.permit { "permit" } else { "deny" };
     if !e.extended {
-        return if e.src.1 == 0xffffffff { format!("{} any", act) } else if e.src.1 == 0 { format!("{} host {}", act, ip_str(e.src.0)) } else { format!("{} {} {}", act, ip_str(e.src.0), ip_str(e.src.1)) };
+        let base = if e.src.1 == 0xffffffff { format!("{} any", act) } else if e.src.1 == 0 { format!("{} host {}", act, ip_str(e.src.0)) } else { format!("{} {} {}", act, ip_str(e.src.0), ip_str(e.src.1)) };
+        return if e.log { format!("{} log", base) } else { base };
     }
     let proto = match e.proto { AclProto::Ip => "ip", AclProto::Icmp => "icmp", AclProto::Tcp => "tcp", AclProto::Udp => "udp" };
     let mut s = format!("{} {} {}{} {}{}", act, proto, wc_str(e.src), port_str(&e.sport), wc_str(e.dst), port_str(&e.dport));
     if e.established { s.push_str(" established"); }
     if let Some(t) = &e.icmp_type { s.push(' '); s.push_str(t); }
+    if e.log { s.push_str(" log"); }
     s
 }
 fn show_acls(sim: &Sim, d: usize, only: Option<String>) -> String {
@@ -652,12 +719,13 @@ fn l3_lines(o: &mut String, l: &L3, no_ip_line: bool) {
     if let Some(a) = &l.acl_in { o.push_str(&format!(" ip access-group {} in\n", a)); }
     if let Some(a) = &l.acl_out { o.push_str(&format!(" ip access-group {} out\n", a)); }
     match l.nat { 1 => o.push_str(" ip nat inside\n"), 2 => o.push_str(" ip nat outside\n"), _ => {} }
+    for x in &l.extra { o.push_str(&format!(" {}\n", x)); }
 }
 fn line_block(sim: &Sim, d: usize, head: &str, l: &Line, plain: bool, is_con: bool) -> String {
     let mut o = format!("{}\n", head);
+    if let Some(a) = &l.access_class { o.push_str(&format!(" access-class {} in\n", a)); }
     if let Some((m, s)) = l.exec_timeout { o.push_str(&format!(" exec-timeout {} {}\n", m, s)); }
     if let Some(p) = l.privilege { o.push_str(&format!(" privilege level {}\n", p)); }
-    if let Some(a) = &l.access_class { o.push_str(&format!(" access-class {} in\n", a)); }
     if let Some(p) = &l.password { o.push_str(&format!(" password {}\n", pw_out(sim, d, p, plain))); }
     if l.logging_sync { o.push_str(" logging synchronous\n"); }
     match l.login { LoginMode::Line => o.push_str(" login\n"), LoginMode::Local => o.push_str(" login local\n"), LoginMode::None => if !is_con && head.starts_with("line vty") { o.push_str(" no login\n"); } }
@@ -715,6 +783,8 @@ pub fn running_config(sim: &Sim, d: usize, plain: bool) -> String {
     if let Some(v) = c.ssh_retries { o.push_str(&format!("ip ssh authentication-retries {}\n", v)); }
     o.push_str("!\n!\n");
     if dev.kind.is_switch() {
+        for cz in &c.errdisable_causes { o.push_str(&format!("errdisable recovery cause {}\n", cz)); }
+        if let Some(iv) = c.errdisable_interval { o.push_str(&format!("errdisable recovery interval {}\n", iv)); }
         o.push_str(&format!("spanning-tree mode {}\n", if c.stp_mode == StpMode::Rapid { "rapid-pvst" } else { "pvst" }));
         if c.portfast_default { o.push_str("spanning-tree portfast default\n"); }
         if c.bpduguard_default { o.push_str("spanning-tree portfast bpduguard default\n"); }
@@ -756,11 +826,11 @@ pub fn running_config(sim: &Sim, d: usize, plain: bool) -> String {
         if r.permanent { s.push_str(" permanent"); }
         o.push_str(&s); o.push('\n');
     }
+    for p in &c.nat_pools { o.push_str(&format!("ip nat pool {} {} {} netmask {}\n", p.name, ip_str(p.start), ip_str(p.end), ip_str(p.mask))); }
     for r in &c.nat_rules {
         let tgt = match (&r.pool, &r.iface) { (Some(p), _) => format!("pool {}", p), (_, Some(i)) => format!("interface {}", i), _ => String::new() };
         o.push_str(&format!("ip nat inside source list {} {}{}\n", r.acl, tgt, if r.overload { " overload" } else { "" }));
     }
-    for p in &c.nat_pools { o.push_str(&format!("ip nat pool {} {} {} netmask {}\n", p.name, ip_str(p.start), ip_str(p.end), ip_str(p.mask))); }
     for s in &c.nat_static { o.push_str(&format!("ip nat inside source static {} {}\n", ip_str(s.local), ip_str(s.global))); }
     if router { o.push_str("!\nip flow-export version 9\n"); }
     o.push_str("!\n!\n");

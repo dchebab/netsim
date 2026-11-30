@@ -64,11 +64,17 @@ impl Console {
         if !c.host { c.sess.state = SState::PressReturn; c.out = boot_text(kind); }
         c
     }
-    pub fn write(&mut self, s: &str) { self.out.push_str(s); }
+    pub fn write(&mut self, s: &str) { self.out.push_str(s); self.trim_out(); }
+    // unread output (e.g. ping -t with nobody reading) must not grow without bound
+    fn trim_out(&mut self) {
+        const MAX: usize = 1 << 20;
+        if self.out.len() > MAX { let mut cut = self.out.len() - MAX / 2; while !self.out.is_char_boundary(cut) { cut += 1; } self.out.drain(..cut); }
+    }
     pub fn log(&mut self, msg: &str) {
         if !self.out.is_empty() && !self.out.ends_with('\n') { self.out.push('\n'); }
         self.out.push_str(msg);
         self.out.push('\n');
+        self.trim_out();
     }
 }
 
@@ -509,7 +515,7 @@ pub fn session_input(sim: &mut Sim, s: &mut Session, line: &str, out: &mut Strin
                 text.push_str(&line[..i]);
                 s.state = SState::Normal;
                 crate::cmds::set_banner(sim, s.dev, &kind, &text);
-            } else { text.push_str(line); text.push('\n'); s.state = SState::Banner { kind, delim, text }; }
+            } else { if text.len() < 8192 { text.push_str(line); text.push('\n'); } s.state = SState::Banner { kind, delim, text }; }
         }
         SState::Normal => crate::cmds::exec_line(sim, s, line, out),
     }

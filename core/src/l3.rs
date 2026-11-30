@@ -150,7 +150,7 @@ fn arp_receive(sim: &mut Sim, d: usize, iface: IfRef, a: Arp) {
     let my = iface_ip(dev, iface);
     let for_me = my.map_or(false, |(ip, _)| ip == a.tip) || (dev.kind.is_ios() && dev.l3(iface).map_or(false, |l| l.secondary.iter().any(|s| s.0 == a.tip)));
     // proxy ARP (IOS default): answer for addresses we route out a different interface
-    let proxy = !for_me && a.op == 1 && dev.routes_enabled() && my.map_or(false, |(ip, m)| a.sip & m == ip & m && a.tip & m != ip & m)
+    let proxy = !for_me && a.op == 1 && dev.routes_enabled() && !dev.l3(iface).map_or(false, |l| l.extra.iter().any(|x| x == "no ip proxy-arp")) && my.map_or(false, |(ip, m)| a.sip & m == ip & m && a.tip & m != ip & m)
         && lookup(sim, d, a.tip).map_or(false, |(oi, _)| oi != iface);
     // learn/refresh sender
     {
