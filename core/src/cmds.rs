@@ -322,6 +322,18 @@ fn require_switchport(c: &mut Ctx, tok: usize) -> bool { if is_switchport_ctx(c)
 
 pub fn log_if_changed(sim: &mut Sim, d: usize) { sim.links_changed(&[d]); }
 
+// Packet Tracer rejects some show commands per device type; returns the offending token.
+fn show_rejected(kind: Kind, pat: &str) -> Option<usize> {
+    let ip_sub = |p: &str| p.starts_with("show ip route") || p.starts_with("show ip ospf") || p == "show ip protocols" || p == "show ip nat translations";
+    match kind {
+        Kind::Router if pat.starts_with("show port-security") || pat == "show interfaces status" || pat == "show dtp"
+            || pat.starts_with("show mac") || pat == "show errdisable recovery" => Some(1),
+        Kind::Switch if pat == "show errdisable recovery" => Some(1),
+        Kind::Switch if ip_sub(pat) => Some(2),
+        _ => None,
+    }
+}
+
 pub fn run(c: &mut Ctx, pat: &str) {
     let d = c.d();
     let neg = c.neg;
@@ -384,7 +396,10 @@ pub fn run(c: &mut Ctx, pat: &str) {
         "clear ip ospf process" => { c.p("Reset ALL OSPF processes? [no]: \n"); }
         "clear counters" => { c.p("Clear \"show interface\" counters on all interfaces [confirm]\n"); for p in c.devm().ports.iter_mut() { p.rx_pkts = 0; p.tx_pkts = 0; } }
         "terminal length <0-512>" | "terminal monitor" | "clock set <LINE>" => {}
-        p if p.starts_with("show ") => { let o = crate::show::show(c.sim, d, p, &c.args, c.s); c.p(&o); }
+        p if p.starts_with("show ") => {
+            if let Some(t) = show_rejected(c.dev().kind, p) { c.invalid(t); return; }
+            let o = crate::show::show(c.sim, d, p, &c.args, c.s); c.p(&o);
+        }
 
         // ---------------- global config ----------------
         "hostname <WORD>" | "hostname" => {

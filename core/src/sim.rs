@@ -367,7 +367,7 @@ impl Sim {
         let p = &self.dev(d).ports[pi];
         let ps = &p.psec;
         let known = ps.static_macs.iter().chain(ps.sticky_macs.iter()).chain(ps.learned.iter()).any(|(m, _)| *m == src);
-        if known { return true; }
+        if known { self.devm(d).ports[pi].psec.last_src = Some((src, vlan)); return true; }
         let count = ps.static_macs.len() + ps.sticky_macs.len() + ps.learned.len();
         if (count as u32) < ps.max {
             let sticky = ps.sticky;
@@ -380,6 +380,7 @@ impl Sim {
             } else {
                 dm.ports[pi].psec.learned.push((src, vlan));
             }
+            dm.ports[pi].psec.last_src = Some((src, vlan));
             return true;
         }
         // violation

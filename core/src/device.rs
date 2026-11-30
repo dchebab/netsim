@@ -345,7 +345,7 @@ impl Device {
             rsa_bits: None, ssh_version: None, errdisable_causes: vec![], errdisable_interval: None, ssh_timeout: None, ssh_retries: None,
             vlans, vlan_shut: vec![], stp_mode: StpMode::Pvst, stp_prio: BTreeMap::new(), stp_root: BTreeMap::new(),
             portfast_default: false, bpduguard_default: false, vtp_mode: "server".into(), vtp_domain: None, vtp_password: None,
-            dhcp_pools: vec![], dhcp_excluded: vec![], acls: BTreeMap::new(), cdp_run: true, ospf: vec![],
+            dhcp_pools: vec![], dhcp_excluded: vec![], acls: BTreeMap::new(), cdp_run: kind != Kind::Router, ospf: vec![],
             nat_pools: vec![], nat_rules: vec![], nat_static: vec![], login_block: None, min_pw_len: None, clock_tz: None,
             log_buffered: false, http_server: false,
         };

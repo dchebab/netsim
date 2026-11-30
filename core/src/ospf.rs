@@ -75,7 +75,8 @@ pub fn router_id(dev: &Device, o: &Ospf) -> u32 {
     if let Some(r) = o.router_id { return r; }
     let lo = dev.loopbacks.iter().filter(|l| !l.l3.shutdown).filter_map(|l| l.l3.ip.map(|x| x.0)).max();
     if let Some(r) = lo { return r; }
-    dev.all_ips().into_iter().filter(|(r, _, _)| dev.l3_up(*r)).map(|x| x.1).max().unwrap_or(0)
+    let admin_up = |r: IfRef| match r { IfRef::Port(i) => !dev.ports[i].shutdown, IfRef::Sub(i) => !dev.subifs[i].l3.shutdown && !dev.ports[dev.subifs[i].parent].shutdown, IfRef::Svi(v) => dev.svis.iter().any(|s| s.vlan == v && !s.l3.shutdown), IfRef::Loop(_) => true };
+    dev.all_ips().into_iter().filter(|(r, _, _)| if dev.kind == Kind::Router { admin_up(*r) } else { dev.l3_up(*r) }).map(|x| x.1).max().unwrap_or(0)
 }
 // Which OSPF area (if any) covers this interface address?
 pub fn ospf_area(o: &Ospf, ip: u32) -> Option<u32> {
