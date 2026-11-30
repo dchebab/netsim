@@ -1,3 +1,4 @@
+import { initAssistant } from './assistant.js';
 // app.js: wires engine, workspace, windows, terminals, palette, simulation and file handling.
 import { createEngine } from './engine.js';
 import { Workspace, linkKey } from './workspace.js';
@@ -311,6 +312,8 @@ fm.addEventListener('click', (e) => {
   else if (a === 'open') { $('#file-in').value = ''; $('#file-in').click(); }
   else if (a === 'save') { download('network.json', JSON.stringify(snapshot())); }
   else if (a === 'send') { makeCode().then(async c => { const ok = await copyText(c); toast(ok ? `Code copied (${c.length} characters). Paste it to Claude.` : 'Could not copy. Code: ' + c, 'info'); }).catch(err => toast(err.message)); }
+  else if (a === 'assist') assistant.toggle();
+  else if (a === 'assist-forget') assistant.forget();
   else if (a === 'code') { const c = prompt('Paste a netsim code or lab link:'); if (c) loadCode(c).catch(err => toast('Could not open code: ' + err.message)); }
 });
 $('#file-in').addEventListener('change', async (e) => {
@@ -352,4 +355,6 @@ try { const s = lsGet(AUTOKEY); if (s) { lastSaved = s; if (!applyLoad(JSON.pars
 refresh(); ws.fit(); setMode('realtime');
 if (location.hash.startsWith('#lab=')) loadCode(location.hash).then(() => toast('Lab loaded', 'info')).catch(err => toast('Could not open lab link: ' + err.message));
 requestAnimationFrame(frame);
-window.netsim = { engine, ws, wm, refresh, snapshot, applyLoad, terminals, makeCode, loadCode };
+const badge = (() => { const b = document.createElement('span'); b.id = 'assist-badge'; b.hidden = true; clock.parentElement.insertBefore(b, clock); return b; })();
+const assistant = initAssistant({ engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge: (text, st) => { badge.hidden = !text; badge.textContent = text; badge.dataset.state = st; } });
+window.netsim = { engine, ws, wm, refresh, snapshot, applyLoad, terminals, makeCode, loadCode, assistant };

@@ -238,3 +238,6 @@ button:not(.cat):not(.model), .picker button { touch-action: manipulation; }
   .dropdown button { min-height: 44px; }
   .term-scroll { -webkit-overflow-scrolling: touch; }
 }
+#assist-badge { font: 600 12px system-ui, sans-serif; padding: 3px 9px; border-radius: 999px; margin-right: 10px; background: var(--accent); color: #fff; }
+#assist-badge[data-state="busy"] { background: #c98a12; }
+#assist-badge[data-state="error"], #assist-badge[data-state="warn"] { background: #c0392b; }

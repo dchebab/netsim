@@ -42,3 +42,7 @@ rustup target add wasm32-unknown-unknown
 ## MCP server
 
 `core/src/bin/netsim-mcp.rs` exposes the same engine as an MCP server over stdio (tools to add devices, cable them, type CLI lines, wait, check reachability, and export or load codes). Build it with `cargo build --release --bin netsim-mcp`.
+
+## Assistant link (optional)
+
+**File → Connect assistant** lets a remote helper drive the page: type into device consoles, add and cable devices, read state. Messages travel as AES-256-GCM ciphertext through comments on one issue of a private GitHub repository you own; GitHub only ever stores ciphertext. To use it, open the app once with `#setup=<key>~<owner>/<repo>~<issue>` (the key is stored only on that device) and provide a fine-grained token limited to that repository's issues. The relay server on the helper's side is not part of this repository.

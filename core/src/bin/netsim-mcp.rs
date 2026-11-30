@@ -63,6 +63,8 @@ const TOOLS: &str = r#"[
 {"name":"reach","description":"Check reachability without disturbing the live network: ping from a device to an IP in a cloned network.","inputSchema":{"type":"object","properties":{"from":{"type":"string"},"ip":{"type":"string"}},"required":["from","ip"]}},
 {"name":"export_code","description":"Export the whole network as a compact ns1. code and a lab link (https://dchebab.github.io/netsim/#lab=...).","inputSchema":{"type":"object","properties":{}}},
 {"name":"load_code","description":"Load a network from an ns1. code or lab link (what the user pastes from Send to Claude).","inputSchema":{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}},
+{"name":"live","description":"Drive the USER'S open netsim page (not the local copy) through the encrypted relay; the user must have File → Connect assistant on. op: state | cli {device, lines} | running_config {device} | add_device {kind, name, x?, y?} | remove_device {device} | connect {a, a_port, b, b_port} | disconnect {device, port} | move {device, x, y} | host_ip {device, ip, mask, gateway, dns | dhcp:true} | reach {from, ip} | export | load {code} | reset. Lines typed with cli appear in the user's CLI windows. Each call takes ~2-4 s.","inputSchema":{"type":"object","properties":{"op":{"type":"string"},"args":{"type":"object"},"timeout_s":{"type":"number"}},"required":["op"]}},
+{"name":"live_status","description":"Is the user's netsim page connected to the relay? (seconds since it was last heard from)","inputSchema":{"type":"object","properties":{}}},
 {"name":"show_compact","description":"Show the network as readable compact text (only non-default config).","inputSchema":{"type":"object","properties":{}}}
 ]"#;
 
@@ -125,9 +127,40 @@ fn call(s: &mut Sim, pos: &mut std::collections::BTreeMap<usize, (i64, i64)>, na
             }
             Ok(format!("Loaded.\n{}", summary(s)))
         }
+        "live" => {
+            let op = g("op").ok_or("missing op")?;
+            let args = a.get("args").map(json_of).unwrap_or_else(|| "{}".into());
+            let t = a.get("timeout_s").and_then(|v| v.as_f64()).unwrap_or(60.0).clamp(5.0, 180.0);
+            let body = format!("{{\"op\":{},\"args\":{},\"timeout_ms\":{}}}", esc(&op), args, (t * 1000.0) as u64);
+            let r = relay_http("POST", "/call", &body, t as u64 + 10)?;
+            let j = json::parse(&r).ok_or("bad relay reply")?;
+            if let Some(e) = j.get("error").and_then(|x| x.as_str()) { return Err(e.to_string()); }
+            Ok(j.get("text").and_then(|x| x.as_str()).unwrap_or(&r).to_string())
+        }
+        "live_status" => relay_http("GET", "/status", "", 10),
         "show_compact" => Ok(compact::unsqueeze(&compact::export(s))),
         _ => Err(format!("unknown tool {}", name)),
     }
+}
+
+// serialize a parsed JSON value back to text (for passing tool args through)
+fn json_of(j: &json::J) -> String {
+    match j {
+        json::J::Null => "null".into(), json::J::Bool(b) => b.to_string(), json::J::Num(n) => format!("{}", n), json::J::Str(s) => esc(s),
+        json::J::Arr(v) => format!("[{}]", v.iter().map(json_of).collect::<Vec<_>>().join(",")),
+        json::J::Obj(v) => format!("{{{}}}", v.iter().map(|(k, x)| format!("{}:{}", esc(k), json_of(x))).collect::<Vec<_>>().join(",")),
+    }
+}
+// tiny HTTP/1.1 client for the local relay (127.0.0.1:4380)
+fn relay_http(method: &str, path: &str, body: &str, timeout_s: u64) -> Result<String, String> {
+    use std::io::Read;
+    let mut s = std::net::TcpStream::connect("127.0.0.1:4380").map_err(|_| "relay not running (systemctl --user start relayd)".to_string())?;
+    s.set_read_timeout(Some(std::time::Duration::from_secs(timeout_s))).ok();
+    let req = format!("{} {} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", method, path, body.len(), body);
+    s.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
+    let mut resp = String::new();
+    s.read_to_string(&mut resp).map_err(|e| e.to_string())?;
+    Ok(resp.split_once("\r\n\r\n").map(|x| x.1.to_string()).unwrap_or(resp))
 }
 
 fn main() {
