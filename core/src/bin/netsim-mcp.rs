@@ -61,7 +61,7 @@ const TOOLS: &str = r#"[
 {"name":"wait","description":"Advance simulated time by N seconds (STP takes ~30 s to converge without PortFast). Returns console output that arrived.","inputSchema":{"type":"object","properties":{"seconds":{"type":"number"}},"required":["seconds"]}},
 {"name":"state","description":"Summary of devices, host IPs and cable/link-light states.","inputSchema":{"type":"object","properties":{}}},
 {"name":"reach","description":"Check reachability without disturbing the live network: ping from a device to an IP in a cloned network.","inputSchema":{"type":"object","properties":{"from":{"type":"string"},"ip":{"type":"string"}},"required":["from","ip"]}},
-{"name":"export_code","description":"Export the whole network as a compact ns1. code and a lab link (https://dchebab.github.io/netsim/#lab=...).","inputSchema":{"type":"object","properties":{}}},
+{"name":"export_code","description":"Export the whole network as a compact ns1. code and a lab link (https://dchebab.github.io/uplink/#lab=...).","inputSchema":{"type":"object","properties":{}}},
 {"name":"load_code","description":"Load a network from an ns1. code or lab link (what the user pastes from Send to Claude).","inputSchema":{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}},
 {"name":"live","description":"Drive the USER'S open netsim page (not the local copy) through the encrypted relay; the user must have File → Connect assistant on. op: state | cli {device, lines} | running_config {device} | add_device {kind, name, x?, y?} | remove_device {device} | connect {a, a_port, b, b_port} | disconnect {device, port} | move {device, x, y} | host_ip {device, ip, mask, gateway, dns | dhcp:true} | reach {from, ip} | export | load {code} | reset. Lines typed with cli appear in the user's CLI windows. Each call takes ~2-4 s.","inputSchema":{"type":"object","properties":{"op":{"type":"string"},"args":{"type":"object"},"timeout_s":{"type":"number"}},"required":["op"]}},
 {"name":"live_status","description":"Is the user's netsim page connected to the relay? (seconds since it was last heard from)","inputSchema":{"type":"object","properties":{}}},
@@ -117,7 +117,7 @@ fn call(s: &mut Sim, pos: &mut std::collections::BTreeMap<usize, (i64, i64)>, na
             let mut t = compact::unsqueeze(&compact::export(s));
             let lay: Vec<String> = pos.iter().filter(|(id, _)| s.exists(**id)).map(|(id, (x, y))| format!("{}:{},{}", id, (x + 5).div_euclid(10), (y + 5).div_euclid(10))).collect();
             if !lay.is_empty() { t.push_str(&format!("#L {}\n", lay.join(";"))); }
-            let squeezed = compact::squeeze(&t); let c = codec("enc", &squeezed)?; Ok(format!("{}\n\nhttps://dchebab.github.io/netsim/#lab={}\n({} characters)", c, c, c.len())) }
+            let squeezed = compact::squeeze(&t); let c = codec("enc", &squeezed)?; Ok(format!("{}\n\nhttps://dchebab.github.io/uplink/#lab={}\n({} characters)", c, c, c.len())) }
         "load_code" => {
             let t = codec("dec", &g("code").unwrap_or_default())?;
             *s = compact::import(&t)?;

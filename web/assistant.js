@@ -1,4 +1,4 @@
-// assistant.js: lets a remote assistant drive this netsim page over the encrypted relay (relay.js).
+// assistant.js: lets a remote assistant drive this Uplink page over the encrypted relay (relay.js).
 // Everything it does goes through the same paths as a user: lines are typed into device terminals
 // (so they show up in open CLI windows), devices/cables are added through the engine.
 import { createRelay, takeSetupFromHash, hasKey, hasToken, setToken, forget } from './relay.js';

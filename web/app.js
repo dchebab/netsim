@@ -259,7 +259,7 @@ function snapshot() {
   return { format: 'netsim-1', sim: engine.save(), layout, cables };
 }
 function applyLoad(obj) {
-  if (!obj || obj.format !== 'netsim-1' || !obj.sim) { toast('Not a netsim file'); return false; }
+  if (!obj || obj.format !== 'netsim-1' || !obj.sim) { toast('Not an Uplink file'); return false; }
   const r = engine.load(obj.sim);
   if (!r.ok) { toast('Load failed: ' + r.error); return false; }
   resetUi();
@@ -289,7 +289,7 @@ async function makeCode() {
 }
 async function loadCode(code) {
   code = String(code).trim();
-  const m = code.match(/(?:#lab=|^)(ns1\.[A-Za-z0-9_-]+)/); if (!m) throw new Error('Not a netsim code');
+  const m = code.match(/(?:#lab=|^)(ns1\.[A-Za-z0-9_-]+)/); if (!m) throw new Error('Not an Uplink code');
   const text = new TextDecoder().decode(await pipe(unb64u(m[1].slice(4)), new DecompressionStream('deflate-raw')));
   const r = engine.importCompact(text); if (!r.ok) throw new Error(r.error);
   resetUi();
@@ -314,7 +314,7 @@ fm.addEventListener('click', (e) => {
   else if (a === 'send') { makeCode().then(async c => { const ok = await copyText(c); toast(ok ? `Code copied (${c.length} characters). Paste it to Claude.` : 'Could not copy. Code: ' + c, 'info'); }).catch(err => toast(err.message)); }
   else if (a === 'assist') assistant.toggle();
   else if (a === 'assist-forget') assistant.forget();
-  else if (a === 'code') { const c = prompt('Paste a netsim code or lab link:'); if (c) loadCode(c).catch(err => toast('Could not open code: ' + err.message)); }
+  else if (a === 'code') { const c = prompt('Paste an Uplink code or lab link:'); if (c) loadCode(c).catch(err => toast('Could not open code: ' + err.message)); }
 });
 $('#file-in').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;

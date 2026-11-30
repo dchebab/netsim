@@ -1,4 +1,4 @@
-# netsim
+# Uplink
 
 A network simulator that runs entirely in the browser. Build topologies with routers, switches and PCs, cable them together, and configure them from an IOS-style command line. Every `show` command reads the live state of a simulated network, so what you configure is what actually happens on the wire.
 
@@ -37,7 +37,7 @@ rustup target add wasm32-unknown-unknown
 
 ## Sharing networks
 
-**File → Send to Claude** copies a compact code (`ns1.…`) describing the whole network: only the settings that differ from factory defaults, compressed. **File → Open code…** loads one, and links of the form `https://dchebab.github.io/netsim/#lab=ns1.…` open a network directly.
+**File → Send to Claude** copies a compact code (`ns1.…`) describing the whole network: only the settings that differ from factory defaults, compressed. **File → Open code…** loads one, and links of the form `https://dchebab.github.io/uplink/#lab=ns1.…` open a network directly.
 
 ## MCP server
 
