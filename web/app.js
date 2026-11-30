@@ -353,7 +353,9 @@ addEventListener('beforeunload', autosave);
 // restore
 try { const s = lsGet(AUTOKEY); if (s) { lastSaved = s; if (!applyLoad(JSON.parse(s))) { toast('Could not restore the autosaved network', 'info'); engine.init(); resetUi(); } } } catch (e) { engine.init(); resetUi(); }
 refresh(); ws.fit(); setMode('realtime');
-if (location.hash.startsWith('#lab=')) loadCode(location.hash).then(() => toast('Lab loaded', 'info')).catch(err => toast('Could not open lab link: ' + err.message));
+const openLabHash = () => { if (location.hash.startsWith('#lab=')) loadCode(location.hash).then(() => toast('Lab loaded', 'info')).catch(err => toast('Could not open lab link: ' + err.message)); };
+openLabHash();
+addEventListener('hashchange', openLabHash);
 requestAnimationFrame(frame);
 const badge = (() => { const b = document.createElement('span'); b.id = 'assist-badge'; b.hidden = true; clock.parentElement.insertBefore(b, clock); return b; })();
 const assistant = initAssistant({ engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge: (text, st) => { badge.hidden = !text; badge.textContent = text; badge.dataset.state = st; } });

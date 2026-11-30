@@ -5,7 +5,9 @@ import { createRelay, takeSetupFromHash, hasKey, hasToken, setToken, forget } fr
 
 export function initAssistant(ctx) {
   const { engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge } = ctx;
-  if (takeSetupFromHash()) toast('Assistant link set up on this device. Use File → Connect assistant.', 'info');
+  const checkSetup = () => { if (takeSetupFromHash()) toast('Assistant link set up on this device. Use File → Connect assistant.', 'info'); };
+  checkSetup();
+  addEventListener('hashchange', checkSetup); // link opened in a tab that already had the app open
 
   // copy console output we read so replies contain exactly what the terminal shows
   const tap = new Map();

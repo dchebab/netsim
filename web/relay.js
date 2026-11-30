@@ -9,7 +9,8 @@ const b64u = (b) => { let s = ''; for (const x of b) s += String.fromCharCode(x)
 const unb64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 
 export function takeSetupFromHash() {
-  const m = location.hash.match(/^#setup=([A-Za-z0-9_-]{40,})~([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)~(\d+)$/);
+  let h = location.hash; try { h = decodeURIComponent(h); } catch { }
+  const m = h.trim().match(/^#setup=([A-Za-z0-9_-]{40,})~([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)~(\d+)\/?$/);
   if (!m) return false;
   ls.set('netsim.relay.key', m[1]);
   ls.set('netsim.relay.repo', m[2] + '~' + m[3]);
