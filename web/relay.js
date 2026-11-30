@@ -60,7 +60,7 @@ export function createRelay(onStatus) {
     get running() { return running; },
     start(h) { if (running) return; if (!hasKey() || !hasToken()) throw new Error('Not set up'); handler = h; running = true; etag = ''; since = new Date(Date.now() - 30e3).toISOString(); status({ state: 'on' }); loop(); send({ type: 'hello' }).catch(e => status({ state: 'error', msg: e.message })); },
     stop() { running = false; status({ state: 'off' }); },
-    // one-shot request that doesn't need the live link (e.g. Zoho reset): send, then poll for the answer
+    // one-shot request that does not need the live link: send, then poll for the answer
     async request(type, data, waitMs = 60000) {
       const id = b64u(crypto.getRandomValues(new Uint8Array(9)));
       const got = []; const done = new Promise(res => waiters.set(id, (m) => { got.push(m); if (m.type.endsWith('.done')) res(); }));
