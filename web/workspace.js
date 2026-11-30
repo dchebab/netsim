@@ -7,12 +7,12 @@ const DOT = 40;   // distance of the status dot from the device center
 
 export class Workspace {
   constructor(svg, hooks) {
-    this.svg = svg; this.h = hooks;
+    this.svg = svg; this.h = hooks; svg.classList.add('labels');
     this.view = { x: 0, y: 0, k: 1 };
     this.layout = new Map();         // id -> {x,y}
     this.cables = new Map();         // link key -> cable type
     this.tool = 'select';
-    this.showLabels = false;
+    this.showLabels = true;
     this.devEls = new Map(); this.linkEls = new Map(); this.devInfo = new Map();
     this.anims = []; this.pointers = new Map(); this.drag = null; this.highlight = null;
     this.vp = sv('g', {}, svg);
@@ -83,11 +83,39 @@ export class Workspace {
 
   // ---- rendering ----
   deviceAt(id) { return this.layout.get(id); }
+  // Place devices that have no position yet like a network diagram: routers on top, switches in the
+  // middle, end devices at the bottom, each centered under what it's cabled to.
   ensureLayout(devices) {
-    let n = 0; const used = [...this.layout.values()];
-    for (const d of devices) if (!this.layout.has(d.id)) {
-      let p; do { p = { x: 120 + (n % 6) * 130, y: 100 + Math.floor(n / 6) * 130 }; n++; } while (used.some(u => Math.hypot(u.x - p.x, u.y - p.y) < 50));
-      this.layout.set(d.id, p); used.push(p);
+    const missing = devices.filter(d => !this.layout.has(d.id));
+    if (!missing.length) return;
+    const byId = new Map(devices.map(d => [d.id, d]));
+    const tier = d => d.kind === 'router' ? 0 : (d.kind === 'switch' || d.kind === 'l3switch') ? 1 : 2;
+    const nbrs = d => (d.ports || []).filter(p => p.peer && byId.has(p.peer.id)).map(p => p.peer.id);
+    const SP = 170, Y0 = 110, DY = 170;
+    let baseX = 140;
+    if (this.layout.size) { let maxX = -1e9; for (const p of this.layout.values()) maxX = Math.max(maxX, p.x); baseX = maxX + 240; }
+    const pos = (id) => this.layout.get(id);
+    for (const t of [0, 1, 2]) {
+      const group = missing.filter(d => tier(d) === t);
+      if (!group.length) continue;
+      // anchor = placed neighbor in a higher tier (lower number); pick the closest tier
+      const items = group.map(d => {
+        const ups = nbrs(d).map(id => byId.get(id)).filter(n => tier(n) < t && pos(n.id));
+        ups.sort((a, b) => tier(b) - tier(a));
+        const anchor = ups.length ? ups[0].id : null;
+        return { d, anchor, ax: anchor !== null ? pos(anchor).x : null };
+      });
+      // spread siblings that share an anchor around it
+      const byAnchor = new Map();
+      for (const it of items) if (it.anchor !== null) { if (!byAnchor.has(it.anchor)) byAnchor.set(it.anchor, []); byAnchor.get(it.anchor).push(it); }
+      for (const sibs of byAnchor.values()) { sibs.sort((a, b) => a.d.id - b.d.id); sibs.forEach((it, i) => { it.x = it.ax + (i - (sibs.length - 1) / 2) * SP; }); }
+      // unanchored devices: routers connected to each other sit side by side, wider apart
+      let free = baseX;
+      for (const it of items.filter(i => i.anchor === null).sort((a, b) => a.d.id - b.d.id)) { it.x = free; free += t === 0 ? SP * 2 : SP; }
+      // sweep left to right so nothing overlaps
+      items.sort((a, b) => a.x - b.x || a.d.id - b.d.id);
+      let last = -1e9;
+      for (const it of items) { it.x = Math.max(it.x, last + SP * (t === 2 ? 0.75 : 1)); last = it.x; this.layout.set(it.d.id, { x: Math.round(it.x), y: Y0 + t * DY }); }
     }
   }
   setState(st) {
@@ -140,12 +168,17 @@ export class Workspace {
   placeLink(e) {
     const A = this.layout.get(e.l.a), B = this.layout.get(e.l.b); if (!A || !B) return;
     const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
-    const off = Math.min(DOT, len * 0.3), px = -uy * 11, py = ux * 11;
+    // Put each status dot just outside the device's footprint (icon + name label below it), so
+    // dots and port labels never sit on top of the device name.
+    const exitDist = (vx, vy) => { const tx = Math.abs(vx) > 1e-6 ? 40 / Math.abs(vx) : 1e9; const ty = Math.abs(vy) > 1e-6 ? (vy > 0 ? 62 : 36) / Math.abs(vy) : 1e9; return Math.min(tx, ty) + 6; };
+    const offA = Math.min(exitDist(ux, uy), len * 0.42), offB = Math.min(exitDist(-ux, -uy), len * 0.42), px = -uy * 12, py = ux * 12;
     for (const [n, v] of [['x1', A.x], ['y1', A.y], ['x2', B.x], ['y2', B.y]]) { e.line.setAttribute(n, v); e.hit.setAttribute(n, v); }
-    const ax = A.x + ux * off, ay = A.y + uy * off, bx = B.x - ux * off, by = B.y - uy * off;
+    const ax = A.x + ux * offA, ay = A.y + uy * offA, bx = B.x - ux * offB, by = B.y - uy * offB;
     e.da.setAttribute('cx', ax); e.da.setAttribute('cy', ay); e.db.setAttribute('cx', bx); e.db.setAttribute('cy', by);
     const lx = (a, b, p, s) => { a.setAttribute('x', b.x + p * s); };
-    e.ta.setAttribute('x', ax + px); e.ta.setAttribute('y', ay + py + 3); e.tb.setAttribute('x', bx + px); e.tb.setAttribute('y', by + py + 3);
+    e.ta.setAttribute('x', ax + px); e.ta.setAttribute('y', ay + py + 4); e.tb.setAttribute('x', bx + px); e.tb.setAttribute('y', by + py + 4);
+    // keep labels on the outside of the line: right-anchor when pushed left
+    e.ta.setAttribute('text-anchor', px < -4 ? 'end' : px > 4 ? 'start' : 'middle'); e.tb.setAttribute('text-anchor', px < -4 ? 'end' : px > 4 ? 'start' : 'middle');
   }
 
   // ---- envelopes (simulation mode) ----

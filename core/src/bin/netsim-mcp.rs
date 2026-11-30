@@ -52,7 +52,8 @@ fn summary(s: &Sim) -> String {
 
 const TOOLS: &str = r#"[
 {"name":"reset","description":"Start a new empty network.","inputSchema":{"type":"object","properties":{}}},
-{"name":"add_device","description":"Add a device. kind: router (2911), switch (2960), l3switch (3560), pc, laptop, server. Returns its name.","inputSchema":{"type":"object","properties":{"kind":{"type":"string"},"name":{"type":"string"}},"required":["kind"]}},
+{"name":"add_device","description":"Add a device. kind: router (2911), switch (2960), l3switch (3560), pc, laptop, server. Optional x,y = position on the workspace in pixels (diagram style: routers ~y 110, switches ~y 280, PCs ~y 450; ~170 px apart). Devices without a position are auto-laid-out in the app.","inputSchema":{"type":"object","properties":{"kind":{"type":"string"},"name":{"type":"string"},"x":{"type":"number"},"y":{"type":"number"}},"required":["kind"]}},
+{"name":"move","description":"Set a device's position on the workspace (pixels), carried in exported codes and lab links.","inputSchema":{"type":"object","properties":{"device":{"type":"string"},"x":{"type":"number"},"y":{"type":"number"}},"required":["device","x","y"]}},
 {"name":"connect","description":"Cable two ports, e.g. R1 g0/1 to S1 g0/1.","inputSchema":{"type":"object","properties":{"a":{"type":"string"},"a_port":{"type":"string"},"b":{"type":"string"},"b_port":{"type":"string"}},"required":["a","a_port","b","b_port"]}},
 {"name":"disconnect","description":"Unplug a port.","inputSchema":{"type":"object","properties":{"device":{"type":"string"},"port":{"type":"string"}},"required":["device","port"]}},
 {"name":"cli","description":"Type lines (newline-separated) into a device console exactly as a user would; returns the transcript with prompts. Works for IOS devices and host Command Prompts (ping, tracert, ipconfig, ssh -l user ip). Long-running commands are waited for.","inputSchema":{"type":"object","properties":{"device":{"type":"string"},"lines":{"type":"string"}},"required":["device","lines"]}},
@@ -65,14 +66,21 @@ const TOOLS: &str = r#"[
 {"name":"show_compact","description":"Show the network as readable compact text (only non-default config).","inputSchema":{"type":"object","properties":{}}}
 ]"#;
 
-fn call(s: &mut Sim, name: &str, a: &json::J) -> Result<String, String> {
+fn call(s: &mut Sim, pos: &mut std::collections::BTreeMap<usize, (i64, i64)>, name: &str, a: &json::J) -> Result<String, String> {
     let g = |k: &str| a.get(k).and_then(|x| x.as_str()).map(|x| x.to_string());
     let dev = |s: &Sim, k: &str| -> Result<usize, String> { let n = g(k).ok_or(format!("missing {}", k))?; find_dev(s, &n).ok_or(format!("no device named {}", n)) };
     match name {
-        "reset" => { *s = Sim::new(); Ok("New empty network.".into()) }
+        "reset" => { *s = Sim::new(); pos.clear(); Ok("New empty network.".into()) }
+        "move" => {
+            let x = dev(s, "device")?;
+            let (px, py) = (a.get("x").and_then(|v| v.as_f64()).ok_or("missing x")?, a.get("y").and_then(|v| v.as_f64()).ok_or("missing y")?);
+            pos.insert(x, (px as i64, py as i64));
+            Ok(format!("{} at {},{}", s.dev(x).name(), px as i64, py as i64))
+        }
         "add_device" => {
             let k = Kind::parse(&g("kind").unwrap_or_default()).ok_or("kind must be router, switch, l3switch, pc, laptop or server")?;
             let id = s.add_device(k, g("name").unwrap_or_default().trim())?;
+            if let (Some(px), Some(py)) = (a.get("x").and_then(|v| v.as_f64()), a.get("y").and_then(|v| v.as_f64())) { pos.insert(id, (px as i64, py as i64)); }
             Ok(format!("Added {} ({}) with ports: {}", s.dev(id).name(), k.model(), s.dev(id).ports.iter().map(|p| short_name2(&p.name)).collect::<Vec<_>>().join(" ")))
         }
         "connect" => {
@@ -103,8 +111,20 @@ fn call(s: &mut Sim, name: &str, a: &json::J) -> Result<String, String> {
         }
         "state" => Ok(summary(s)),
         "reach" => { let x = dev(s, "from")?; let ip = parse_ip(&g("ip").unwrap_or_default()).ok_or("bad ip")?; let (ok, lost) = netsim::jobs::reach(s, x, ip); Ok(format!("{} replies, {} lost", ok, lost)) }
-        "export_code" => { let mut t = compact::export(s); t = compact::unsqueeze(&t); let squeezed = compact::squeeze(&t); let c = codec("enc", &squeezed)?; Ok(format!("{}\n\nhttps://dchebab.github.io/netsim/#lab={}\n({} characters)", c, c, c.len())) }
-        "load_code" => { let t = codec("dec", &g("code").unwrap_or_default())?; *s = compact::import(&t)?; Ok(format!("Loaded.\n{}", summary(s))) }
+        "export_code" => {
+            let mut t = compact::unsqueeze(&compact::export(s));
+            let lay: Vec<String> = pos.iter().filter(|(id, _)| s.exists(**id)).map(|(id, (x, y))| format!("{}:{},{}", id, (x + 5).div_euclid(10), (y + 5).div_euclid(10))).collect();
+            if !lay.is_empty() { t.push_str(&format!("#L {}\n", lay.join(";"))); }
+            let squeezed = compact::squeeze(&t); let c = codec("enc", &squeezed)?; Ok(format!("{}\n\nhttps://dchebab.github.io/netsim/#lab={}\n({} characters)", c, c, c.len())) }
+        "load_code" => {
+            let t = codec("dec", &g("code").unwrap_or_default())?;
+            *s = compact::import(&t)?;
+            pos.clear();
+            if let Some(l) = t.lines().find(|l| l.starts_with("#L ")) {
+                for part in l[3..].split(';') { if let Some((id, xy)) = part.split_once(':') { if let (Ok(id), Some((x, y))) = (id.parse::<usize>(), xy.split_once(',')) { if let (Ok(x), Ok(y)) = (x.parse::<i64>(), y.parse::<i64>()) { pos.insert(id, (x * 10, y * 10)); } } } }
+            }
+            Ok(format!("Loaded.\n{}", summary(s)))
+        }
         "show_compact" => Ok(compact::unsqueeze(&compact::export(s))),
         _ => Err(format!("unknown tool {}", name)),
     }
@@ -112,6 +132,7 @@ fn call(s: &mut Sim, name: &str, a: &json::J) -> Result<String, String> {
 
 fn main() {
     let mut s = Sim::new();
+    let mut pos = std::collections::BTreeMap::new();
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
     for line in stdin.lock().lines() {
@@ -128,7 +149,7 @@ fn main() {
                 let name = p.and_then(|p| p.get("name")).and_then(|n| n.as_str()).unwrap_or("");
                 let empty = json::J::Obj(vec![]);
                 let args = p.and_then(|p| p.get("arguments")).unwrap_or(&empty);
-                match call(&mut s, name, args) { Ok(t) => text_result(&id, &t, false), Err(e) => text_result(&id, &e, true) }
+                match call(&mut s, &mut pos, name, args) { Ok(t) => text_result(&id, &t, false), Err(e) => text_result(&id, &e, true) }
             }
             "ping" => format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{}}}}", id),
             _ => format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"error\":{{\"code\":-32601,\"message\":\"method not found\"}}}}", id),
