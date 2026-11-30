@@ -275,6 +275,32 @@ function autosave() {
 function download(name, text) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+// ---------- compact codes ("Send to Claude", #lab= links) ----------
+const b64u = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+async function makeCode() {
+  if (!engine.exportCompact) throw new Error('Not available in the demo engine');
+  const pos = [...ws.layout].filter(([id]) => state.devices.some(d => d.id === id)).map(([id, p]) => id + ':' + Math.round(p.x / 10) + ',' + Math.round(p.y / 10)).join(';');
+  const text = engine.exportCompact() + (pos ? '#L ' + pos + '\n' : '');
+  return 'ns1.' + b64u(await pipe(new TextEncoder().encode(text), new CompressionStream('deflate-raw')));
+}
+async function loadCode(code) {
+  code = String(code).trim();
+  const m = code.match(/(?:#lab=|^)(ns1\.[A-Za-z0-9_-]+)/); if (!m) throw new Error('Not a netsim code');
+  const text = new TextDecoder().decode(await pipe(unb64u(m[1].slice(4)), new DecompressionStream('deflate-raw')));
+  const r = engine.importCompact(text); if (!r.ok) throw new Error(r.error);
+  resetUi();
+  const L = text.split('\n').find(l => l.startsWith('#L '));
+  if (L) for (const part of L.slice(3).split(';')) { const [id, xy] = part.split(':'); const [x, y] = (xy || '').split(','); if (id && x !== undefined) ws.layout.set(+id, { x: +x * 10, y: +y * 10 }); }
+  refresh(); ws.fit(); dirty = true; return true;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { } ta.remove(); return ok;
+  }
+}
 const fm = $('#filemenu');
 const closeMenu = () => { fm.hidden = true; $('#btn-file').setAttribute('aria-expanded', 'false'); };
 $('#btn-file').addEventListener('click', (e) => { e.stopPropagation(); fm.hidden = !fm.hidden; $('#btn-file').setAttribute('aria-expanded', String(!fm.hidden)); if (!fm.hidden) fm.querySelector('button').focus(); });
@@ -284,6 +310,8 @@ fm.addEventListener('click', (e) => {
   if (a === 'new') { if (state.devices.length && !confirm('Start a new network? Unsaved changes will be lost.')) return; engine.init(); resetUi(); refresh(); ws.fit(); dirty = true; }
   else if (a === 'open') { $('#file-in').value = ''; $('#file-in').click(); }
   else if (a === 'save') { download('network.json', JSON.stringify(snapshot())); }
+  else if (a === 'send') { makeCode().then(async c => { const ok = await copyText(c); toast(ok ? `Code copied (${c.length} characters). Paste it to Claude.` : 'Could not copy. Code: ' + c, 'info'); }).catch(err => toast(err.message)); }
+  else if (a === 'code') { const c = prompt('Paste a netsim code or lab link:'); if (c) loadCode(c).catch(err => toast('Could not open code: ' + err.message)); }
 });
 $('#file-in').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
@@ -322,5 +350,6 @@ addEventListener('beforeunload', autosave);
 // restore
 try { const s = lsGet(AUTOKEY); if (s) { lastSaved = s; if (!applyLoad(JSON.parse(s))) { toast('Could not restore the autosaved network', 'info'); engine.init(); resetUi(); } } } catch (e) { engine.init(); resetUi(); }
 refresh(); ws.fit(); setMode('realtime');
+if (location.hash.startsWith('#lab=')) loadCode(location.hash).then(() => toast('Lab loaded', 'info')).catch(err => toast('Could not open lab link: ' + err.message));
 requestAnimationFrame(frame);
-window.netsim = { engine, ws, wm, refresh, snapshot, applyLoad, terminals };
+window.netsim = { engine, ws, wm, refresh, snapshot, applyLoad, terminals, makeCode, loadCode };

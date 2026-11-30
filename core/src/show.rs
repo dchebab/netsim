@@ -705,8 +705,8 @@ pub fn running_config(sim: &Sim, d: usize, plain: bool) -> String {
     }
     if !c.users.is_empty() { o.push_str("!\n"); }
     if router { o.push_str(&format!("!\nlicense udi pid CISCO2911/K9 sn FTX1524{}\n!\n!\n!\n", &mac_dotted_upper(&dev.base_mac).replace('.', "")[6..])); }
-    if let Some(bits) = c.rsa_bits { if plain { o.push_str(&format!("crypto key generate rsa general-keys modulus {}\n", bits)); } }
     if let Some(dn) = &c.domain { if plain { o.push_str(&format!("ip domain-name {}\n", dn)); } }
+    if let Some(bits) = c.rsa_bits { if plain { o.push_str(&format!("crypto key generate rsa general-keys modulus {}\n", bits)); } }
     if !c.domain_lookup { o.push_str("no ip domain-lookup\n"); }
     if let Some(dn) = &c.domain { if !plain { o.push_str(&format!("ip domain-name {}\n", dn)); } }
     for n in &c.name_servers { o.push_str(&format!("ip name-server {}\n", ip_str(*n))); }
@@ -797,8 +797,8 @@ pub fn running_config(sim: &Sim, d: usize, plain: bool) -> String {
     o.push_str("!\n!\n!\nend\n\n");
     if plain {
         // plain form also needs the banner text verbatim with a safe delimiter
-        if let Some(b) = &c.banner_motd { o = o.replace(&format!("banner motd ^C{}^C\n", b), &format!("banner motd \u{1}{}\u{1}\n", b)); }
-        if let Some(b) = &c.banner_login { o = o.replace(&format!("banner login ^C{}^C\n", b), &format!("banner login \u{1}{}\u{1}\n", b)); }
+        if let Some(b) = &c.banner_motd { o = o.replace(&format!("banner motd ^C{}^C\n", b), &format!("banner motd \u{F8FF}{}\u{F8FF}\n", b)); }
+        if let Some(b) = &c.banner_login { o = o.replace(&format!("banner login ^C{}^C\n", b), &format!("banner login \u{F8FF}{}\u{F8FF}\n", b)); }
     }
     o
 }

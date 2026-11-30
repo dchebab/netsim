@@ -34,3 +34,11 @@ rustup target add wasm32-unknown-unknown
 - `core/`: the simulation engine in Rust (no dependencies).
 - `web/`: the user interface (plain ES modules, no build step).
 - `API.md`: the interface between the engine and the web layer.
+
+## Sharing networks
+
+**File → Send to Claude** copies a compact code (`ns1.…`) describing the whole network: only the settings that differ from factory defaults, compressed. **File → Open code…** loads one, and links of the form `https://dchebab.github.io/netsim/#lab=ns1.…` open a network directly.
+
+## MCP server
+
+`core/src/bin/netsim-mcp.rs` exposes the same engine as an MCP server over stdio (tools to add devices, cable them, type CLI lines, wait, check reachability, and export or load codes). Build it with `cargo build --release --bin netsim-mcp`.

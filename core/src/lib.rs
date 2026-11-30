@@ -11,6 +11,7 @@ pub mod cmds;
 pub mod show;
 pub mod host;
 pub mod json;
+pub mod compact;
 
 use device::*;
 use sim::*;
@@ -329,4 +330,11 @@ fn split_prefix(m: char, line: &str) -> (String, String, char) {
         format!("{{\"ok\":{},\"replies\":{},\"lost\":{}}}", ok > 0, ok, lost)
     });
     ret(t)
+}
+
+// ---------------- compact codes ----------------
+#[no_mangle] pub extern "C" fn ns_export_compact() -> u32 { let t = with(|s| compact::export(s)); ret(t) }
+#[no_mangle] pub unsafe extern "C" fn ns_import_compact(p: *const u8, l: u32) -> i32 {
+    let txt = arg(p, l);
+    match compact::import(&txt) { Ok(n) => { with(|s| *s = n); 0 } Err(e) => { err(&e); -1 } }
 }

@@ -101,6 +101,8 @@ function wrap(ex) {
     runningConfig: (id) => str('ns_running_config', id),
     query: (id, what) => json('ns_query', id, what),
     reach: (fromId, ip) => json('ns_reach', fromId, ip),
+    exportCompact: () => str('ns_export_compact'),
+    importCompact(txt) { const r = callStr('ns_import_compact', txt) | 0; return r === 0 ? { ok: true } : { ok: false, error: lastError() || 'Bad code' }; },
   };
   return api;
 }

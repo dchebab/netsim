@@ -1228,6 +1228,13 @@ pub fn apply_config(sim: &mut Sim, d: usize, text: &str) {
     let mut s = Session::new(d, false);
     s.mode = Mode::Config;
     let mut out = String::new();
+    // interfaces whose block appears without " shutdown" come up enabled (IOS boot semantics)
+    let mut seen: Vec<(String, bool)> = vec![];
+    for raw in text.lines() {
+        if let Some(n) = raw.strip_prefix("interface ") { seen.push((n.trim().to_string(), false)); }
+        else if raw.trim() == "shutdown" && raw.starts_with(' ') { if let Some(x) = seen.last_mut() { x.1 = true; } }
+        else if !raw.starts_with(' ') && !raw.trim().is_empty() && raw.trim() != "!" { if let Some(x) = seen.last_mut() { if x.0.is_empty() { } } }
+    }
     for raw in text.lines() {
         let l = raw.trim_end();
         let t = l.trim();
@@ -1237,6 +1244,14 @@ pub fn apply_config(sim: &mut Sim, d: usize, text: &str) {
         session_input(sim, &mut s, t, &mut out);
         if s.mode == Mode::Priv { s.mode = Mode::Config; }
     }
+    let mut touched = false;
+    for (name, shut) in seen {
+        if shut || name.contains('.') { continue; }
+        if let Some(p) = sim.dev(d).find_port(&name) {
+            if !sim.dev(d).ports[p].switchport && sim.dev(d).ports[p].shutdown { sim.devm(d).ports[p].shutdown = false; touched = true; }
+        }
+    }
+    if touched { sim.links_changed(&[d]); }
     sim.quiet = q;
 }
 pub fn reload(sim: &mut Sim, s: &mut Session, out: &mut String) {
