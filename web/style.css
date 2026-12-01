@@ -281,3 +281,7 @@ button:not(.cat):not(.model), .picker button { touch-action: manipulation; }
 .rt.paused .rt-time { color: var(--muted); }
 .rt-pause { padding: 2px 9px; }
 @media (max-width: 640px) { .rt { margin-left: 6px; padding-left: 6px; } }
+.scen-exam { display: flex; gap: 8px; align-items: flex-start; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.scen-exam b { color: var(--ink); }
+.scen-exam input { margin-top: 3px; }
+.scen-examnote { margin: 0; font-size: 13px; color: var(--muted); background: var(--panel2); border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; line-height: 1.4; }
