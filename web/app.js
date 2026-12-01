@@ -258,7 +258,9 @@ function snapshot() {
   const layout = {}, cables = {}; const ids = new Set(state.devices.map(d => d.id));
   for (const [id, p] of ws.layout) if (ids.has(id)) layout[id] = { x: Math.round(p.x), y: Math.round(p.y) };
   for (const l of state.links) { const k = linkKey(l), c = ws.cables.get(k); if (c && c !== 'auto') cables[k] = c; }
-  return { format: 'netsim-1', sim: engine.save(), layout, cables };
+  const o = { format: 'netsim-1', sim: engine.save(), layout, cables };
+  const sc = scen && scen.state(); if (sc) o.scenario = sc;
+  return o;
 }
 function applyLoad(obj) {
   if (!obj || obj.format !== 'netsim-1' || !obj.sim) { toast('Not an Uplink file'); return false; }
@@ -289,7 +291,8 @@ async function makeCode() {
   const text = engine.exportCompact() + (pos ? '#L ' + pos + '\n' : '');
   return 'ns1.' + b64u(await pipe(new TextEncoder().encode(text), new CompressionStream('deflate-raw')));
 }
-async function loadCode(code) {
+async function loadCode(code, forScenario) {
+  if (!forScenario && scen) scen.leave();
   code = String(code).trim();
   const m = code.match(/(?:#lab=|^)(ns1\.[A-Za-z0-9_-]+)/); if (!m) throw new Error('Not an Uplink code');
   const text = new TextDecoder().decode(await pipe(unb64u(m[1].slice(4)), new DecompressionStream('deflate-raw')));
@@ -310,7 +313,7 @@ $('#btn-file').addEventListener('click', (e) => { e.stopPropagation(); fm.hidden
 document.addEventListener('click', (e) => { if (!fm.contains(e.target)) closeMenu(); });
 fm.addEventListener('click', (e) => {
   const a = e.target.dataset && e.target.dataset.act; if (!a) return; closeMenu();
-  if (a === 'new') { if (state.devices.length && !confirm('Start a new network? Unsaved changes will be lost.')) return; engine.init(); resetUi(); refresh(); ws.fit(); dirty = true; }
+  if (a === 'new') { if (state.devices.length && !confirm('Start a new network? Unsaved changes will be lost.')) return; scen.leave(); engine.init(); resetUi(); refresh(); ws.fit(); dirty = true; }
   else if (a === 'open') { $('#file-in').value = ''; $('#file-in').click(); }
   else if (a === 'save') { download('network.json', JSON.stringify(snapshot())); }
   else if (a === 'send') { makeCode().then(async c => { const ok = await copyText(c); toast(ok ? `Code copied (${c.length} characters). Paste it to Claude.` : 'Could not copy. Code: ' + c, 'info'); }).catch(err => toast(err.message)); }
@@ -320,7 +323,7 @@ fm.addEventListener('click', (e) => {
 });
 $('#file-in').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { applyLoad(JSON.parse(await f.text())); } catch (err) { toast('Could not read file: ' + err.message); }
+  try { const o = JSON.parse(await f.text()); if (applyLoad(o)) { scen.leave(); if (o.scenario) resumeScen(o.scenario); } } catch (err) { toast('Could not read file: ' + err.message); }
 });
 
 // ---------- keyboard ----------
@@ -357,12 +360,14 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // restore
 try { const s = lsGet(AUTOKEY); if (s) { lastSaved = s; if (!applyLoad(JSON.parse(s))) { toast('Could not restore the autosaved network', 'info'); engine.init(); resetUi(); } } } catch (e) { engine.init(); resetUi(); }
 refresh(); ws.fit(); setMode('realtime');
-scen = initScenarios({ root: $('#scen'), engine, loadCode, toast, hasWork: () => state.devices.length > 0 });
-const openLabHash = () => {
+scen = initScenarios({ root: $('#scen'), engine, loadCode: (c) => loadCode(c, true), toast, hasWork: () => state.devices.length > 0 });
+const resumeScen = (st) => { if (!st) return; scen.resume(st).then(ok => { if (ok) { scenOpen = true; updateSide(); } }).catch(() => { }); };
+resumeScen(scen.saved());
+const openLabHash = (initial) => {
   if (location.hash.startsWith('#lab=')) loadCode(location.hash).then(() => toast('Lab loaded', 'info')).catch(err => toast('Could not open lab link: ' + err.message));
-  else if (location.hash.startsWith('#scenario=')) { const id = decodeURIComponent(location.hash.slice(10)); scenOpen = true; updateSide(); scen.startById(id).catch(err => toast('Could not open scenario: ' + err.message)); }
+  else if (location.hash.startsWith('#scenario=')) { const id = decodeURIComponent(location.hash.slice(10)); scenOpen = true; updateSide(); if (initial === true && scen.saved() && scen.saved().id === id) return; scen.startById(id).catch(err => toast('Could not open scenario: ' + err.message)); }
 };
-openLabHash();
+openLabHash(true);
 addEventListener('hashchange', openLabHash);
 requestAnimationFrame(frame);
 const badge = (() => { const b = document.createElement('span'); b.id = 'assist-badge'; b.hidden = true; clock.parentElement.insertBefore(b, clock); return b; })();

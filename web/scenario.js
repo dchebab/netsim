@@ -10,6 +10,7 @@ export function initScenarios({ root, engine, loadCode, toast, hasWork }) {
   root.querySelector('.soon-text')?.remove();
   let list = null, cur = null, started = 0, lastFull = null, timer = null, timer2 = null, showDetail = false;
 
+  const persist = () => lsSet('netsim.scen', cur ? JSON.stringify({ id: cur.id, started, lastFull }) : null);
   async function loadList() {
     if (list) return list;
     const r = await fetch('scenarios/index.json', { cache: 'no-cache' }); list = (await r.json()).scenarios || []; return list;
@@ -34,12 +35,12 @@ export function initScenarios({ root, engine, loadCode, toast, hasWork }) {
     if (!resume) {
       if (hasWork() && !confirm('Start "' + sc.title + '"? This replaces the current network.')) return;
       await loadCode(sc.topology);
-      started = Date.now(); lsSet('netsim.scen', JSON.stringify({ id, started }));
+      started = Date.now(); lastFull = null;
     }
-    cur = sc; lastFull = null; renderActive(); startTimer();
+    cur = sc; persist(); renderActive(); startTimer();
   }
 
-  function leave() { cur = null; lsSet('netsim.scen', null); renderList(); }
+  function leave() { cur = null; lastFull = null; persist(); stopTimer(); renderList(); }
 
   function renderActive() {
     const sc = cur;
@@ -90,7 +91,7 @@ export function initScenarios({ root, engine, loadCode, toast, hasWork }) {
     if (!cur) return;
     const r = engine.grade({ checks: cur.checks });
     if (!r || r.error) { toast('Could not grade: ' + (r && r.error || 'unknown error')); return; }
-    lastFull = r; update();
+    lastFull = r; persist(); update();
     body.querySelector('.scen-items').open = true;
     toast(`Score ${r.percent}% (${r.score} of ${r.max} points)`, 'info');
   }
@@ -118,11 +119,20 @@ export function initScenarios({ root, engine, loadCode, toast, hasWork }) {
     else if (a === 'restart') { if (confirm('Restart from the original network? Your configuration will be lost.')) start(cur.id).catch(err => toast(err.message)); }
   });
 
-  // resume an in-progress scenario after a reload (the network itself is restored by the app's autosave)
+  // resume an in-progress scenario (after a reload, or from a saved file); the network itself is restored by the app
+  async function resume(st) {
+    if (!st || !st.id) return false;
+    started = st.started || Date.now(); lastFull = st.lastFull || null;
+    await start(st.id, true); return true;
+  }
   const saved = (() => { try { return JSON.parse(lsGet('netsim.scen') || 'null'); } catch (e) { return null; } })();
   return {
-    open() { if (cur) update(); else if (saved && saved.id) { started = saved.started || Date.now(); start(saved.id, true).catch(() => renderList()); } else renderList(); },
+    open() { if (!cur) renderList(); else update(); },
     async startById(id) { return start(id); },
+    resume,
+    saved: () => saved,
+    leave() { if (cur) leave(); },
+    state: () => cur ? { id: cur.id, started, lastFull } : null,
     active: () => !!cur,
   };
 }
