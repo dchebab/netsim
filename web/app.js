@@ -351,6 +351,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 addEventListener('beforeunload', autosave);
+addEventListener('pagehide', autosave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosave(); });
 
 // restore
 try { const s = lsGet(AUTOKEY); if (s) { lastSaved = s; if (!applyLoad(JSON.parse(s))) { toast('Could not restore the autosaved network', 'info'); engine.init(); resetUi(); } } } catch (e) { engine.init(); resetUi(); }
