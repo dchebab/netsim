@@ -65,6 +65,8 @@ const TOOLS: &str = r#"[
 {"name":"load_code","description":"Load a network from an ns1. code or lab link (what the user pastes from Send to Claude).","inputSchema":{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}},
 {"name":"live","description":"Drive the USER'S open netsim page (not the local copy) through the encrypted relay; the user must have File → Connect assistant on. op: state | cli {device, lines} | running_config {device} | add_device {kind, name, x?, y?} | remove_device {device} | connect {a, a_port, b, b_port} | disconnect {device, port} | move {device, x, y} | host_ip {device, ip, mask, gateway, dns | dhcp:true} | reach {from, ip} | export | load {code} | reset. Lines typed with cli appear in the user's CLI windows. Each call takes ~2-4 s.","inputSchema":{"type":"object","properties":{"op":{"type":"string"},"args":{"type":"object"},"timeout_s":{"type":"number"}},"required":["op"]}},
 {"name":"live_status","description":"Is the user's netsim page connected to the relay? (seconds since it was last heard from)","inputSchema":{"type":"object","properties":{}}},
+{"name":"fields","description":"List a device's gradable fields (name = value), the vocabulary scenario checks use.","inputSchema":{"type":"object","properties":{"device":{"type":"string"}},"required":["device"]}},
+{"name":"grade","description":"Grade the current network against a scenario JSON ({checks:[{device,field,expect,op?,points,label} | {kind:'reach',from,to,fail?,points,label}]}) or a scenario file path. Returns score and per-check results.","inputSchema":{"type":"object","properties":{"scenario":{"type":"string"}},"required":["scenario"]}},
 {"name":"show_compact","description":"Show the network as readable compact text (only non-default config).","inputSchema":{"type":"object","properties":{}}}
 ]"#;
 
@@ -112,6 +114,15 @@ fn call(s: &mut Sim, pos: &mut std::collections::BTreeMap<usize, (i64, i64)>, na
             Ok(if o.is_empty() { format!("Advanced {} s. No new console output.", secs) } else { o })
         }
         "state" => Ok(summary(s)),
+        "fields" => { let x = dev(s, "device")?; Ok(netsim::grade::fields(s, x).iter().map(|(k, v)| format!("{} = {}", k, v.replace('\n', " | "))).collect::<Vec<_>>().join("\n")) }
+        "grade" => {
+            let sc = g("scenario").unwrap_or_default();
+            let txt = if sc.trim_start().starts_with('{') { sc } else { std::fs::read_to_string(sc.trim()).map_err(|e| e.to_string())? };
+            let (score, max, items) = netsim::grade::grade(s, &txt)?;
+            let mut o = format!("{}/{} ({:.1}%)\n", score, max, if max > 0.0 { score / max * 100.0 } else { 0.0 });
+            for it in items { o.push_str(&format!("{} [{}] {} ({}) -- {}\n", if it.ok { "PASS" } else { "FAIL" }, it.points, it.label, it.id, it.detail)); }
+            Ok(o)
+        }
         "reach" => { let x = dev(s, "from")?; let ip = parse_ip(&g("ip").unwrap_or_default()).ok_or("bad ip")?; let (ok, lost) = netsim::jobs::reach(s, x, ip); Ok(format!("{} replies, {} lost", ok, lost)) }
         "export_code" => {
             let mut t = compact::unsqueeze(&compact::export(s));

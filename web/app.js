@@ -1,4 +1,5 @@
 import { initAssistant } from './assistant.js';
+import { initScenarios } from './scenario.js';
 // app.js: wires engine, workspace, windows, terminals, palette, simulation and file handling.
 import { createEngine } from './engine.js';
 import { Workspace, linkKey } from './workspace.js';
@@ -242,7 +243,8 @@ $('#s-pause').addEventListener('click', () => { playing = false; syncPlay(); });
 $('#s-step').addEventListener('click', () => { playing = false; syncPlay(); engine.step(); drainCapture(); refresh(); });
 $('#s-clear').addEventListener('click', () => { sim.clear(); ws.clearAnims(); });
 $('#speed').addEventListener('change', (e) => { speed = +e.target.value; });
-$('#btn-scen').addEventListener('click', () => { scenOpen = !scenOpen; updateSide(); });
+let scen = null;
+$('#btn-scen').addEventListener('click', () => { scenOpen = !scenOpen; updateSide(); if (scenOpen) scen.open(); });
 $('#scen-x').addEventListener('click', () => { scenOpen = false; updateSide(); });
 function drainCapture() {
   const evs = engine.captureRead(); if (!evs || !evs.length) return;
@@ -353,7 +355,11 @@ addEventListener('beforeunload', autosave);
 // restore
 try { const s = lsGet(AUTOKEY); if (s) { lastSaved = s; if (!applyLoad(JSON.parse(s))) { toast('Could not restore the autosaved network', 'info'); engine.init(); resetUi(); } } } catch (e) { engine.init(); resetUi(); }
 refresh(); ws.fit(); setMode('realtime');
-const openLabHash = () => { if (location.hash.startsWith('#lab=')) loadCode(location.hash).then(() => toast('Lab loaded', 'info')).catch(err => toast('Could not open lab link: ' + err.message)); };
+scen = initScenarios({ root: $('#scen'), engine, loadCode, toast, hasWork: () => state.devices.length > 0 });
+const openLabHash = () => {
+  if (location.hash.startsWith('#lab=')) loadCode(location.hash).then(() => toast('Lab loaded', 'info')).catch(err => toast('Could not open lab link: ' + err.message));
+  else if (location.hash.startsWith('#scenario=')) { const id = decodeURIComponent(location.hash.slice(10)); scenOpen = true; updateSide(); scen.startById(id).catch(err => toast('Could not open scenario: ' + err.message)); }
+};
 openLabHash();
 addEventListener('hashchange', openLabHash);
 requestAnimationFrame(frame);

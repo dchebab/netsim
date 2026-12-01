@@ -124,4 +124,6 @@ Do not echo when flag 1 is set.
 |---|---|---|
 | `ns_running_config(id)` | `u32` | Running-config text (same as `show running-config`). |
 | `ns_query(id, what)` | `u32` | JSON answers for graders. `what` ∈ `vlans`, `trunks`, `stp`, `mac`, `arp`, `routes`, `interfaces`. |
+| `ns_fields(id)` | `u32` | JSON `[[name, value], ...]`: every gradable field of a device (see core/src/grade.rs). |
+| `ns_grade(scenario)` | `u32` | Grades the live network against a scenario JSON (`{checks:[...]}`). Returns `{score,max,percent,items:[{id,label,points,ok,detail}]}`; empty + `ns_last_error` on bad input. |
 | `ns_reach(fromId, ip)` | `u32` | Runs a ping in a cloned copy of the network (does not disturb the live one) for up to 5 s simulated: JSON `{"ok":true,"replies":4,"lost":0}`. |

@@ -102,6 +102,8 @@ function wrap(ex) {
     query: (id, what) => json('ns_query', id, what),
     reach: (fromId, ip) => json('ns_reach', fromId, ip),
     exportCompact: () => str('ns_export_compact'),
+    grade(sc) { const t = str('ns_grade', typeof sc === 'string' ? sc : JSON.stringify(sc)); if (!t) return { error: lastError() || 'Grading failed' }; try { return JSON.parse(t); } catch (e) { return { error: 'Bad grader output' }; } },
+    fields: (id) => json('ns_fields', id),
     importCompact(txt) { const r = callStr('ns_import_compact', txt) | 0; return r === 0 ? { ok: true } : { ok: false, error: lastError() || 'Bad code' }; },
   };
   return api;

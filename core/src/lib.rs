@@ -12,6 +12,7 @@ pub mod show;
 pub mod host;
 pub mod json;
 pub mod compact;
+pub mod grade;
 
 use device::*;
 use sim::*;
@@ -331,6 +332,16 @@ fn split_prefix(m: char, line: &str) -> (String, String, char) {
         format!("{{\"ok\":{},\"replies\":{},\"lost\":{}}}", ok > 0, ok, lost)
     });
     ret(t)
+}
+
+// ---------------- scenario grading ----------------
+#[no_mangle] pub extern "C" fn ns_fields(id: u32) -> u32 {
+    let t = with(|s| if s.exists(id as usize) { grade::fields_json(s, id as usize) } else { "null".into() });
+    ret(t)
+}
+#[no_mangle] pub unsafe extern "C" fn ns_grade(p: *const u8, l: u32) -> u32 {
+    let sc = arg(p, l);
+    match with(|s| grade::grade_json(s, &sc)) { Ok(t) => ret(t), Err(e) => { err(&e); ret(String::new()) } }
 }
 
 // ---------------- compact codes ----------------
