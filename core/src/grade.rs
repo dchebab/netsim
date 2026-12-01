@@ -227,7 +227,7 @@ fn check_reach(s: &Sim, c: &J) -> (bool, String) {
         Some(ip) => ip,
         None => match find_dev(s, to).and_then(|t| s.dev(t).all_ips().first().map(|x| x.1)) { Some(ip) => ip, None => return (false, format!("{} has no address", to)) },
     };
-    let (ok, _) = jobs::reach(s, fd, ip);
+    let (ok, _) = jobs::reach_warm(s, fd, ip);
     let reached = ok > 0;
     (reached != must_fail, format!("{} -> {}: {}", from, ip_str(ip), if reached { "reachable" } else { "unreachable" }))
 }

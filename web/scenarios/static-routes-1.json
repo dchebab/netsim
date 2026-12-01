@@ -1,0 +1,426 @@
+{
+ "id": "static-routes-1",
+ "title": "Freight yard: static and default routes",
+ "modules": [
+  3,
+  4
+ ],
+ "time_limit_min": 30,
+ "topology": "ns1.dY9NT8MwDIbvvk4CTsgS1zVznKTN2tNG9oFAAm2TJo6FFVExadXWIX4-yVq6XThEr58nluM4wj0-LF-gR4BX2girhNRCJnjDhgE3x2pb_GB-rHeAh6ooNk3dk107k5B4_X_rrSShYkGCkI0R4YT6_JYFJ_0Wr6OFiyZuNgHHHt3z_WM0Aqf-6jE4jQdcroM1TeVdjBW68lDl9ftnJMEll8zgLNY43e2_tuVHHa3yN3BD_MbVYuRHridjmOP5GzRgfYHwhISzkgaEssnOSBziNA8sW-auozGMqjPc9ugmvVGtMZ3RYZ43cTu3YcakZdPe2xPf-UVSQ_04kyGYMk4V9ZXOVJqcUgfWNjOBfcYpcz_mLEmVDWmD9zlME8_wCw",
+ "brief": "Corsair Freight runs its truck yard on three routers. YARD-EDGE connects to the ISP on G0/0, to DOCK-A on G0/1 and to DOCK-B on G0/2. Each dock router's G0/1 faces its own LAN. The ISP router and the TRACK-WEB server (45.83.20.10) are already set up; do not change them.",
+ "requirements": [
+  "Addressing: ISP link 45.83.14.16/30 (the ISP already uses .17); YARD-EDGE to DOCK-A 10.36.255.8/30; YARD-EDGE to DOCK-B 10.36.255.12/30. On every router-to-router link YARD-EDGE takes the lower usable address.",
+  "LANs: the dispatch office behind DOCK-A is 10.36.40.64/26 and the forklift bay behind DOCK-B is 10.36.72.128/25. Each dock router takes the last usable address of its LAN.",
+  "End devices are configured statically: Dispatch-1 10.36.40.65, Dispatch-2 10.36.40.66, Forklift-Tab 10.36.72.129, each with the correct mask and default gateway.",
+  "DOCK-A and DOCK-B reach everything else through a default route to YARD-EDGE (next-hop address).",
+  "YARD-EDGE has a static route to each dock LAN and a default route to the ISP, all using next-hop addresses.",
+  "Descriptions: on YARD-EDGE G0/0 \"Uplink to ISP\", G0/1 \"Link to DOCK-A\", G0/2 \"Link to DOCK-B\"; on both dock routers G0/0 \"Link to YARD-EDGE\".",
+  "On YARD-EDGE, DOCK-A and DOCK-B: enable secret Tr4ilerHitch!, console password Dock5ide required at login, plaintext passwords encrypted, and a MOTD banner containing the word authorized.",
+  "Every end device can reach TRACK-WEB and every other end device."
+ ],
+ "checks": [
+  {
+   "id": "c1",
+   "label": "YARD-EDGE G0/0 IP address",
+   "device": "YARD-EDGE",
+   "field": "if g0/0 ip",
+   "expect": "45.83.14.18",
+   "points": 3
+  },
+  {
+   "id": "c2",
+   "label": "YARD-EDGE G0/0 subnet mask",
+   "device": "YARD-EDGE",
+   "field": "if g0/0 mask",
+   "expect": "255.255.255.252",
+   "points": 1
+  },
+  {
+   "id": "c3",
+   "label": "YARD-EDGE G0/1 IP address",
+   "device": "YARD-EDGE",
+   "field": "if g0/1 ip",
+   "expect": "10.36.255.9",
+   "points": 3
+  },
+  {
+   "id": "c4",
+   "label": "YARD-EDGE G0/1 subnet mask",
+   "device": "YARD-EDGE",
+   "field": "if g0/1 mask",
+   "expect": "255.255.255.252",
+   "points": 1
+  },
+  {
+   "id": "c5",
+   "label": "YARD-EDGE G0/2 IP address",
+   "device": "YARD-EDGE",
+   "field": "if g0/2 ip",
+   "expect": "10.36.255.13",
+   "points": 3
+  },
+  {
+   "id": "c6",
+   "label": "YARD-EDGE G0/2 subnet mask",
+   "device": "YARD-EDGE",
+   "field": "if g0/2 mask",
+   "expect": "255.255.255.252",
+   "points": 1
+  },
+  {
+   "id": "c7",
+   "label": "DOCK-A G0/0 IP address",
+   "device": "DOCK-A",
+   "field": "if g0/0 ip",
+   "expect": "10.36.255.10",
+   "points": 3
+  },
+  {
+   "id": "c8",
+   "label": "DOCK-A G0/1 IP address",
+   "device": "DOCK-A",
+   "field": "if g0/1 ip",
+   "expect": "10.36.40.126",
+   "points": 3
+  },
+  {
+   "id": "c9",
+   "label": "DOCK-A G0/1 subnet mask",
+   "device": "DOCK-A",
+   "field": "if g0/1 mask",
+   "expect": "255.255.255.192",
+   "points": 2
+  },
+  {
+   "id": "c10",
+   "label": "DOCK-B G0/0 IP address",
+   "device": "DOCK-B",
+   "field": "if g0/0 ip",
+   "expect": "10.36.255.14",
+   "points": 3
+  },
+  {
+   "id": "c11",
+   "label": "DOCK-B G0/1 IP address",
+   "device": "DOCK-B",
+   "field": "if g0/1 ip",
+   "expect": "10.36.72.254",
+   "points": 3
+  },
+  {
+   "id": "c12",
+   "label": "DOCK-B G0/1 subnet mask",
+   "device": "DOCK-B",
+   "field": "if g0/1 mask",
+   "expect": "255.255.255.128",
+   "points": 2
+  },
+  {
+   "id": "c13",
+   "label": "Dispatch-1 IP address",
+   "device": "Dispatch-1",
+   "field": "ip",
+   "expect": "10.36.40.65",
+   "points": 2
+  },
+  {
+   "id": "c14",
+   "label": "Dispatch-1 subnet mask",
+   "device": "Dispatch-1",
+   "field": "mask",
+   "expect": "255.255.255.192",
+   "points": 1
+  },
+  {
+   "id": "c15",
+   "label": "Dispatch-1 default gateway",
+   "device": "Dispatch-1",
+   "field": "gateway",
+   "expect": "10.36.40.126",
+   "points": 2
+  },
+  {
+   "id": "c16",
+   "label": "Dispatch-2 IP address",
+   "device": "Dispatch-2",
+   "field": "ip",
+   "expect": "10.36.40.66",
+   "points": 2
+  },
+  {
+   "id": "c17",
+   "label": "Dispatch-2 subnet mask",
+   "device": "Dispatch-2",
+   "field": "mask",
+   "expect": "255.255.255.192",
+   "points": 1
+  },
+  {
+   "id": "c18",
+   "label": "Dispatch-2 default gateway",
+   "device": "Dispatch-2",
+   "field": "gateway",
+   "expect": "10.36.40.126",
+   "points": 2
+  },
+  {
+   "id": "c19",
+   "label": "Forklift-Tab IP address",
+   "device": "Forklift-Tab",
+   "field": "ip",
+   "expect": "10.36.72.129",
+   "points": 2
+  },
+  {
+   "id": "c20",
+   "label": "Forklift-Tab subnet mask",
+   "device": "Forklift-Tab",
+   "field": "mask",
+   "expect": "255.255.255.128",
+   "points": 1
+  },
+  {
+   "id": "c21",
+   "label": "Forklift-Tab default gateway",
+   "device": "Forklift-Tab",
+   "field": "gateway",
+   "expect": "10.36.72.254",
+   "points": 2
+  },
+  {
+   "id": "c22",
+   "label": "YARD-EDGE static route to the DOCK-A LAN",
+   "device": "YARD-EDGE",
+   "field": "route 10.36.40.64 255.255.255.192",
+   "expect": "10.36.255.10",
+   "points": 4
+  },
+  {
+   "id": "c23",
+   "label": "YARD-EDGE static route to the DOCK-B LAN",
+   "device": "YARD-EDGE",
+   "field": "route 10.36.72.128 255.255.255.128",
+   "expect": "10.36.255.14",
+   "points": 4
+  },
+  {
+   "id": "c24",
+   "label": "YARD-EDGE default route",
+   "device": "YARD-EDGE",
+   "field": "route 0.0.0.0 0.0.0.0",
+   "expect": "45.83.14.17",
+   "points": 4
+  },
+  {
+   "id": "c25",
+   "label": "DOCK-A default route",
+   "device": "DOCK-A",
+   "field": "route 0.0.0.0 0.0.0.0",
+   "expect": "10.36.255.9",
+   "points": 4
+  },
+  {
+   "id": "c26",
+   "label": "DOCK-B default route",
+   "device": "DOCK-B",
+   "field": "route 0.0.0.0 0.0.0.0",
+   "expect": "10.36.255.13",
+   "points": 4
+  },
+  {
+   "id": "c27",
+   "label": "YARD-EDGE G0/0 description",
+   "device": "YARD-EDGE",
+   "field": "if g0/0 description",
+   "expect": "Uplink to ISP",
+   "points": 1
+  },
+  {
+   "id": "c28",
+   "label": "YARD-EDGE G0/1 description",
+   "device": "YARD-EDGE",
+   "field": "if g0/1 description",
+   "expect": "Link to DOCK-A",
+   "points": 1
+  },
+  {
+   "id": "c29",
+   "label": "YARD-EDGE G0/2 description",
+   "device": "YARD-EDGE",
+   "field": "if g0/2 description",
+   "expect": "Link to DOCK-B",
+   "points": 1
+  },
+  {
+   "id": "c30",
+   "label": "DOCK-A G0/0 description",
+   "device": "DOCK-A",
+   "field": "if g0/0 description",
+   "expect": "Link to YARD-EDGE",
+   "points": 1
+  },
+  {
+   "id": "c31",
+   "label": "DOCK-B G0/0 description",
+   "device": "DOCK-B",
+   "field": "if g0/0 description",
+   "expect": "Link to YARD-EDGE",
+   "points": 1
+  },
+  {
+   "id": "c32",
+   "label": "YARD-EDGE enable secret",
+   "device": "YARD-EDGE",
+   "field": "enable secret",
+   "expect": "Tr4ilerHitch!",
+   "points": 1
+  },
+  {
+   "id": "c33",
+   "label": "YARD-EDGE console password",
+   "device": "YARD-EDGE",
+   "field": "console password",
+   "expect": "Dock5ide",
+   "points": 1
+  },
+  {
+   "id": "c34",
+   "label": "YARD-EDGE console login",
+   "device": "YARD-EDGE",
+   "field": "console login",
+   "expect": "line",
+   "points": 1
+  },
+  {
+   "id": "c35",
+   "label": "YARD-EDGE service password-encryption",
+   "device": "YARD-EDGE",
+   "field": "service password-encryption",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c36",
+   "label": "YARD-EDGE banner MOTD",
+   "device": "YARD-EDGE",
+   "field": "banner motd",
+   "expect": "authorized",
+   "points": 1,
+   "op": "contains"
+  },
+  {
+   "id": "c37",
+   "label": "DOCK-A enable secret",
+   "device": "DOCK-A",
+   "field": "enable secret",
+   "expect": "Tr4ilerHitch!",
+   "points": 1
+  },
+  {
+   "id": "c38",
+   "label": "DOCK-A console password",
+   "device": "DOCK-A",
+   "field": "console password",
+   "expect": "Dock5ide",
+   "points": 1
+  },
+  {
+   "id": "c39",
+   "label": "DOCK-A console login",
+   "device": "DOCK-A",
+   "field": "console login",
+   "expect": "line",
+   "points": 1
+  },
+  {
+   "id": "c40",
+   "label": "DOCK-A service password-encryption",
+   "device": "DOCK-A",
+   "field": "service password-encryption",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c41",
+   "label": "DOCK-A banner MOTD",
+   "device": "DOCK-A",
+   "field": "banner motd",
+   "expect": "authorized",
+   "points": 1,
+   "op": "contains"
+  },
+  {
+   "id": "c42",
+   "label": "DOCK-B enable secret",
+   "device": "DOCK-B",
+   "field": "enable secret",
+   "expect": "Tr4ilerHitch!",
+   "points": 1
+  },
+  {
+   "id": "c43",
+   "label": "DOCK-B console password",
+   "device": "DOCK-B",
+   "field": "console password",
+   "expect": "Dock5ide",
+   "points": 1
+  },
+  {
+   "id": "c44",
+   "label": "DOCK-B console login",
+   "device": "DOCK-B",
+   "field": "console login",
+   "expect": "line",
+   "points": 1
+  },
+  {
+   "id": "c45",
+   "label": "DOCK-B service password-encryption",
+   "device": "DOCK-B",
+   "field": "service password-encryption",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c46",
+   "label": "DOCK-B banner MOTD",
+   "device": "DOCK-B",
+   "field": "banner motd",
+   "expect": "authorized",
+   "points": 1,
+   "op": "contains"
+  },
+  {
+   "id": "c47",
+   "kind": "reach",
+   "label": "Dispatch-1 can reach TRACK-WEB",
+   "from": "Dispatch-1",
+   "to": "TRACK-WEB",
+   "points": 4
+  },
+  {
+   "id": "c48",
+   "kind": "reach",
+   "label": "Forklift-Tab can reach TRACK-WEB",
+   "from": "Forklift-Tab",
+   "to": "TRACK-WEB",
+   "points": 4
+  },
+  {
+   "id": "c49",
+   "kind": "reach",
+   "label": "Dispatch-2 can reach Forklift-Tab",
+   "from": "Dispatch-2",
+   "to": "Forklift-Tab",
+   "points": 3
+  },
+  {
+   "id": "c50",
+   "kind": "reach",
+   "label": "Forklift-Tab can reach 45.83.14.17",
+   "from": "Forklift-Tab",
+   "to": "45.83.14.17",
+   "points": 1
+  }
+ ]
+}

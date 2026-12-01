@@ -360,7 +360,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // restore
 try { const s = lsGet(AUTOKEY); if (s) { lastSaved = s; if (!applyLoad(JSON.parse(s))) { toast('Could not restore the autosaved network', 'info'); engine.init(); resetUi(); } } } catch (e) { engine.init(); resetUi(); }
 refresh(); ws.fit(); setMode('realtime');
-scen = initScenarios({ root: $('#scen'), engine, loadCode: (c) => loadCode(c, true), toast, hasWork: () => state.devices.length > 0 });
+scen = initScenarios({ root: $('#scen'), engine, loadCode: (c) => loadCode(c, true), toast, hasWork: () => state.devices.length > 0, rtRoot: $('#rt-slot') });
 const resumeScen = (st) => { if (!st) return; scen.resume(st).then(ok => { if (ok) { scenOpen = true; updateSide(); } }).catch(() => { }); };
 resumeScen(scen.saved());
 const openLabHash = (initial) => {

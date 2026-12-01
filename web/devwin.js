@@ -171,7 +171,9 @@ function ipForm(ctx, id, title, tickers) {
   });
   fill();
   tickers.push(() => {
-    const n = performance.now(); if (n - last < 800 || !f.isConnected || dirty || f.contains(document.activeElement)) return; last = n;
+    // refresh unless the user is mid-edit in a text box (a focused Apply button or radio must not freeze the status)
+    const ae = document.activeElement, typing = f.contains(ae) && ae.tagName === 'INPUT' && ae.type !== 'radio' && !ae.readOnly;
+    const n = performance.now(); if (n - last < 800 || !f.isConnected || dirty || typing) return; last = n;
     fill();
   });
   return f;

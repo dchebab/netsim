@@ -1,6 +1,6 @@
 // Builds scenario topologies, prints their compact text, and grades empty vs solved networks.
 // usage: grade <scenario.json> <build-name> [solve]
-use netsim::{sim::*, device::Kind, cli, compact, grade};
+use netsim::{sim::*, device::Kind, cli, compact, grade, util::parse_ip};
 fn cmds(s: &mut Sim, id: usize, lines: &[&str]) { for l in lines { cli::console_input(s, id, l); } s.consoles[id].out.clear(); }
 fn run(s: &mut Sim, secs: u64) { let t = s.now + secs * SEC; s.run_until(t); }
 fn link(s: &mut Sim, a: usize, pa: &str, b: usize, pb: &str) { let ia = s.dev(a).find_port(pa).unwrap(); let ib = s.dev(b).find_port(pb).unwrap(); s.connect(a, ia, b, ib).unwrap(); }
@@ -34,12 +34,60 @@ fn intervlan(solve: bool) -> Sim {
     s
 }
 
+fn routes(solve: bool) -> Sim {
+    let mut s = Sim::new();
+    let isp = s.add_device(Kind::Router, "ISP").unwrap();
+    let edge = s.add_device(Kind::Router, "YARD-EDGE").unwrap();
+    let da = s.add_device(Kind::Router, "DOCK-A").unwrap();
+    let db = s.add_device(Kind::Router, "DOCK-B").unwrap();
+    let swa = s.add_device(Kind::Switch, "SW-A").unwrap();
+    let swb = s.add_device(Kind::Switch, "SW-B").unwrap();
+    let a1 = s.add_device(Kind::Pc, "Dispatch-1").unwrap();
+    let a2 = s.add_device(Kind::Pc, "Dispatch-2").unwrap();
+    let b1 = s.add_device(Kind::Laptop, "Forklift-Tab").unwrap();
+    let web = s.add_device(Kind::Server, "TRACK-WEB").unwrap();
+    link(&mut s, isp, "g0/0", edge, "g0/0"); link(&mut s, isp, "g0/1", web, "fa0");
+    link(&mut s, edge, "g0/1", da, "g0/0"); link(&mut s, edge, "g0/2", db, "g0/0");
+    link(&mut s, da, "g0/1", swa, "g0/1"); link(&mut s, db, "g0/1", swb, "g0/1");
+    link(&mut s, a1, "fa0", swa, "fa0/1"); link(&mut s, a2, "fa0", swa, "fa0/2"); link(&mut s, b1, "fa0", swb, "fa0/1");
+    // the ISP side is given
+    cmds(&mut s, isp, &["", "en", "conf t", "int g0/0", "ip add 45.83.14.17 255.255.255.252", "no shut", "int g0/1", "ip add 45.83.20.1 255.255.255.0", "no shut", "exit", "ip route 10.36.0.0 255.255.0.0 45.83.14.18", "end"]);
+    { let h = &mut s.devm(web).host; h.ip = parse_ip("45.83.20.10").unwrap(); h.mask = 0xffffff00; h.gw = parse_ip("45.83.20.1").unwrap(); }
+    if solve {
+        let base = ["enable secret Tr4ilerHitch!", "service password-encryption", "banner motd #Corsair Freight - authorized access only#", "line con 0", "password Dock5ide", "login", "exit"];
+        let mut e: Vec<&str> = vec!["", "en", "conf t"]; e.extend(base.iter());
+        e.extend(["int g0/0", "description Uplink to ISP", "ip add 45.83.14.18 255.255.255.252", "no shut",
+            "int g0/1", "description Link to DOCK-A", "ip add 10.36.255.9 255.255.255.252", "no shut",
+            "int g0/2", "description Link to DOCK-B", "ip add 10.36.255.13 255.255.255.252", "no shut", "exit",
+            "ip route 10.36.40.64 255.255.255.192 10.36.255.10", "ip route 10.36.72.128 255.255.255.128 10.36.255.14", "ip route 0.0.0.0 0.0.0.0 45.83.14.17", "end"]);
+        cmds(&mut s, edge, &e);
+        let mut a: Vec<&str> = vec!["", "en", "conf t"]; a.extend(base.iter());
+        a.extend(["int g0/0", "description Link to YARD-EDGE", "ip add 10.36.255.10 255.255.255.252", "no shut", "int g0/1", "ip add 10.36.40.126 255.255.255.192", "no shut", "exit", "ip route 0.0.0.0 0.0.0.0 10.36.255.9", "end"]);
+        cmds(&mut s, da, &a);
+        let mut b: Vec<&str> = vec!["", "en", "conf t"]; b.extend(base.iter());
+        b.extend(["int g0/0", "description Link to YARD-EDGE", "ip add 10.36.255.14 255.255.255.252", "no shut", "int g0/1", "ip add 10.36.72.254 255.255.255.128", "no shut", "exit", "ip route 0.0.0.0 0.0.0.0 10.36.255.13", "end"]);
+        cmds(&mut s, db, &b);
+        for (h, ip, m, gw) in [(a1, "10.36.40.65", 0xffffffc0u32, "10.36.40.126"), (a2, "10.36.40.66", 0xffffffc0, "10.36.40.126"), (b1, "10.36.72.129", 0xffffff80, "10.36.72.254")] {
+            let x = &mut s.devm(h).host; x.ip = parse_ip(ip).unwrap(); x.mask = m; x.gw = parse_ip(gw).unwrap();
+        }
+        run(&mut s, 40);
+    }
+    s
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let sc = std::fs::read_to_string(&args[1]).unwrap();
     let solve = args.get(3).map(|x| x == "solve").unwrap_or(false);
-    let s = match args[2].as_str() { "intervlan" => intervlan(solve), x => panic!("unknown build {}", x) };
-    if !solve { std::fs::write("/tmp/claude-1001/topo.txt", compact::export(&s)).ok(); }
+    let s = match args[2].as_str() { "live" => compact::import(&std::fs::read_to_string("/tmp/claude-1001/live.txt").unwrap()).unwrap(), "intervlan" => intervlan(solve), "routes" => routes(solve), x => panic!("unknown build {}", x) };
+    if !solve && args[2] != "live" { std::fs::write("/tmp/claude-1001/topo.txt", compact::export(&s)).ok(); }
+    if std::env::var("NSDEBUG").is_ok() {
+        for (f, t) in std::env::var("NSDEBUG").unwrap().split(';').filter_map(|x| x.split_once('>')) {
+            let d = grade::find_dev(&s, f).unwrap(); let ip = parse_ip(t).unwrap();
+            println!("{} -> {}: {:?}", f, t, netsim::jobs::reach(&s, d, ip));
+        }
+        for n in ["DOCK-A", "YARD-EDGE"] { let d = grade::find_dev(&s, n).unwrap(); println!("{}", netsim::show::running_config(&s, d, true).lines().filter(|l| l.contains("ip route") || l.contains("ip address") || l.starts_with("interface G") || l.contains("shutdown")).collect::<Vec<_>>().join("\n")); }
+    }
     let (score, max, items) = grade::grade(&s, &sc).unwrap();
     println!("{} / {}", score, max);
     for it in items { println!("{} {:>4} {:<55} {}", if it.ok { "PASS" } else { "FAIL" }, it.points, it.label, it.detail); }

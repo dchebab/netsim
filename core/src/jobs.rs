@@ -295,9 +295,21 @@ pub fn reach(sim: &Sim, from: usize, dst: u32) -> (u32, u32) {
     let mut s = sim.clone();
     s.capture = false;
     s.quiet = true;
+    reach_on(&mut s, from, dst)
+}
+// Like reach, but first sends one warm-up ping so ARP along the path is resolved (a student would ping twice).
+pub fn reach_warm(sim: &Sim, from: usize, dst: u32) -> (u32, u32) {
+    let mut s = sim.clone();
+    s.capture = false;
+    s.quiet = true;
+    let first = reach_on(&mut s, from, dst);
+    if first.0 > 0 && first.1 == 0 { return first; }
+    reach_on(&mut s, from, dst)
+}
+fn reach_on(s: &mut Sim, from: usize, dst: u32) -> (u32, u32) {
     let host = s.dev(from).kind.is_host();
-    let id = start_ping(&mut s, from, from, dst, if host { 4 } else { 5 }, 32, 2, None, if host { Style::Win } else { Style::Ios }, false);
-    if let Some(i) = job_idx(&s, id) { s.jobs[i].silent = true; }
+    let id = start_ping(s, from, from, dst, if host { 4 } else { 5 }, 32, 2, None, if host { Style::Win } else { Style::Ios }, false);
+    if let Some(i) = job_idx(s, id) { s.jobs[i].silent = true; }
     let mut last = (0, 0);
     for _ in 0..20 {
         let t = s.now + SEC;

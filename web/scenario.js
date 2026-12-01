@@ -5,12 +5,22 @@ const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { retur
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } };
 const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
-export function initScenarios({ root, engine, loadCode, toast, hasWork }) {
+// Real-time stopwatch (ignores simulation speed); pausable. elapsed = now - start - paused time.
+const newWatch = () => ({ start: Date.now(), pausedAt: null, pausedTotal: 0 });
+const elapsed = (w) => ((w.pausedAt ?? Date.now()) - w.start - (w.pausedTotal || 0));
+const pauseWatch = (w) => { if (w.pausedAt == null) w.pausedAt = Date.now(); };
+const resumeWatch = (w) => { if (w.pausedAt != null) { w.pausedTotal = (w.pausedTotal || 0) + Date.now() - w.pausedAt; w.pausedAt = null; } };
+
+export function initScenarios({ root, engine, loadCode, toast, hasWork, rtRoot }) {
   const body = document.createElement('div'); body.className = 'scen-body'; root.append(body);
   root.querySelector('.soon-text')?.remove();
-  let list = null, cur = null, started = 0, lastFull = null, timer = null, timer2 = null, showDetail = false;
+  let list = null, cur = null, watch = newWatch(), lastFull = null, timer2 = null, showDetail = false;
+  // free stopwatch used when no scenario is running
+  let free = (() => { try { const w = JSON.parse(lsGet('netsim.watch') || 'null'); if (w && w.start) return w; } catch (e) { } return newWatch(); })();
+  const saveFree = () => lsSet('netsim.watch', JSON.stringify(free));
+  const activeWatch = () => cur ? watch : free;
 
-  const persist = () => lsSet('netsim.scen', cur ? JSON.stringify({ id: cur.id, started, lastFull }) : null);
+  const persist = () => lsSet('netsim.scen', cur ? JSON.stringify({ id: cur.id, watch, lastFull }) : null);
   async function loadList() {
     if (list) return list;
     const r = await fetch('scenarios/index.json', { cache: 'no-cache' }); list = (await r.json()).scenarios || []; return list;
@@ -35,7 +45,7 @@ export function initScenarios({ root, engine, loadCode, toast, hasWork }) {
     if (!resume) {
       if (hasWork() && !confirm('Start "' + sc.title + '"? This replaces the current network.')) return;
       await loadCode(sc.topology);
-      started = Date.now(); lastFull = null;
+      watch = newWatch(); lastFull = null;
     }
     cur = sc; persist(); renderActive(); startTimer();
   }
@@ -96,20 +106,36 @@ export function initScenarios({ root, engine, loadCode, toast, hasWork }) {
     toast(`Score ${r.percent}% (${r.score} of ${r.max} points)`, 'info');
   }
 
+  // clock text for the toolbar and the panel
+  function clockText() {
+    const w = activeWatch(), used = elapsed(w);
+    if (cur && cur.time_limit_min) { const left = cur.time_limit_min * 60000 - used; return { t: left > 0 ? fmt(left) + ' left' : 'Time up, ' + fmt(-left) + ' over', over: left <= 0 }; }
+    return { t: fmt(used), over: false };
+  }
+  // toolbar real-time clock + pause
+  const rt = document.createElement('span'); rt.className = 'rt';
+  rt.innerHTML = '<button class="rt-time" title="Real time (not affected by speed)"></button><button class="btn rt-pause"></button>';
+  if (rtRoot) rtRoot.append(rt);
+  const rtTime = rt.querySelector('.rt-time'), rtPause = rt.querySelector('.rt-pause');
+  function tick() {
+    const c = clockText(), w = activeWatch(), paused = w.pausedAt != null;
+    rtTime.textContent = (cur ? 'Scenario ' : '') + c.t + (paused ? ' (paused)' : '');
+    rtTime.classList.toggle('over', c.over); rt.classList.toggle('paused', paused);
+    rtTime.title = cur ? 'Scenario time, real time (not affected by speed)' : 'Stopwatch, real time (not affected by speed). Click to reset.';
+    rtPause.textContent = paused ? 'Resume' : 'Pause';
+    const el = body.querySelector('.scen-clock');
+    if (el) { el.textContent = c.t + (paused ? ' (paused)' : ''); el.classList.toggle('over', c.over); }
+  }
+  rtPause.addEventListener('click', () => { const w = activeWatch(); if (w.pausedAt != null) resumeWatch(w); else pauseWatch(w); cur ? persist() : saveFree(); tick(); });
+  rtTime.addEventListener('click', () => { if (cur) return; if (confirm('Reset the stopwatch?')) { free = newWatch(); saveFree(); tick(); } });
+  setInterval(tick, 500); saveFree(); tick();
+
   function startTimer() {
     stopTimer();
-    timer = setInterval(() => {
-      if (!cur) return;
-      const el = body.querySelector('.scen-clock'); const used = Date.now() - started;
-      if (el) {
-        if (cur.time_limit_min) { const left = cur.time_limit_min * 60000 - used; el.textContent = left > 0 ? fmt(left) + ' left' : 'Time up (' + fmt(-left) + ' over)'; el.classList.toggle('over', left <= 0); }
-        else el.textContent = fmt(used);
-      }
-    }, 1000);
     // live grading of configuration items
-    timer2 = setInterval(update, 2000);
+    timer2 = setInterval(update, 2000); tick();
   }
-  function stopTimer() { clearInterval(timer); clearInterval(timer2); timer = timer2 = null; }
+  function stopTimer() { clearInterval(timer2); timer2 = null; }
 
   body.addEventListener('click', (e) => {
     const card = e.target.closest('.scen-card'); if (card) { start(card.dataset.id).catch(err => toast(err.message)); return; }
@@ -122,7 +148,7 @@ export function initScenarios({ root, engine, loadCode, toast, hasWork }) {
   // resume an in-progress scenario (after a reload, or from a saved file); the network itself is restored by the app
   async function resume(st) {
     if (!st || !st.id) return false;
-    started = st.started || Date.now(); lastFull = st.lastFull || null;
+    watch = st.watch || { start: st.started || Date.now(), pausedAt: null, pausedTotal: 0 }; lastFull = st.lastFull || null;
     await start(st.id, true); return true;
   }
   const saved = (() => { try { return JSON.parse(lsGet('netsim.scen') || 'null'); } catch (e) { return null; } })();
@@ -132,7 +158,7 @@ export function initScenarios({ root, engine, loadCode, toast, hasWork }) {
     resume,
     saved: () => saved,
     leave() { if (cur) leave(); },
-    state: () => cur ? { id: cur.id, started, lastFull } : null,
+    state: () => cur ? { id: cur.id, watch, lastFull } : null,
     active: () => !!cur,
   };
 }

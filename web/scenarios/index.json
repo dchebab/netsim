@@ -1,3 +1,23 @@
-{ "scenarios": [
-  { "id": "intervlan-dhcp-1", "title": "Branch office: inter-VLAN routing and DHCP", "modules": [4, 5, 8], "time_limit_min": 25 }
-] }
+{
+ "scenarios": [
+  {
+   "id": "intervlan-dhcp-1",
+   "title": "Branch office: inter-VLAN routing and DHCP",
+   "modules": [
+    4,
+    5,
+    8
+   ],
+   "time_limit_min": 25
+  },
+  {
+   "id": "static-routes-1",
+   "title": "Freight yard: static and default routes",
+   "modules": [
+    3,
+    4
+   ],
+   "time_limit_min": 30
+  }
+ ]
+}
