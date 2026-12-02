@@ -4,7 +4,7 @@
 import { createRelay, takeSetupFromHash, hasKey, hasToken, setToken, forget } from './relay.js';
 
 export function initAssistant(ctx) {
-  const { scen, engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge } = ctx;
+  const { cmdlog, scen, engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge } = ctx;
   const checkSetup = () => { if (takeSetupFromHash()) toast('Assistant link set up on this device. Use File → Connect assistant.', 'info'); };
   checkSetup();
   addEventListener('hashchange', checkSetup); // link opened in a tab that already had the app open
@@ -38,7 +38,7 @@ export function initAssistant(ctx) {
       for (const line of String(lines).split('\n')) {
         const pw = (engine.consoleFlags(dev.id) & 1) !== 0;
         out += engine.consolePrompt(dev.id) + (pw ? '' : line) + '\n';
-        t.submit(line);
+        cmdlog.withSource('assistant', () => t.submit(line));
         out += tap.get(dev.id); tap.set(dev.id, '');
         // wait for ping / traceroute / ssh to finish, showing output as it arrives
         for (let i = 0; i < 240 && (engine.consoleFlags(dev.id) & 2); i++) {
@@ -79,7 +79,12 @@ export function initAssistant(ctx) {
       case 'reach': { const d = byName(a.from); if (!d) return { error: 'no device named ' + a.from }; const r = engine.reach(d.id, a.ip); return { text: `${r.replies} replies, ${r.lost} lost` }; }
       case 'export': return { text: await makeCode() };
       case 'load': await loadCode(a.code); return { text: 'Loaded.\n' + summary() };
-      case 'reset': engine.init(); ws.reset(); refresh(); return { text: 'New empty network.' };
+      case 'command_log': {
+        if (a.device && !byName(a.device)) { const known = cmdlog.entries().some(e => e.dev.toLowerCase() === String(a.device).toLowerCase() || String(e.id) === String(a.device)); if (!known) return { error: 'no device named ' + a.device }; }
+        const d = a.device ? byName(a.device) : null;
+        return { text: cmdlog.format({ device: d ? d.id : a.device, since: a.since, limit: a.limit === undefined ? 200 : a.limit, errors_only: !!a.errors_only }) };
+      }
+      case 'reset': engine.init(); ws.reset(); cmdlog.clear(); refresh(); return { text: 'New empty network.' };
       case 'scenario_save': {
         const r = await scen.custom.save(a.scenario);
         if (r.error) return { error: r.error };
