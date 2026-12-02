@@ -1,0 +1,724 @@
+{
+ "id": "bayou-clinic",
+ "title": "Bayou Animal Clinic: VLANs, router-on-a-stick, DHCP, ACL and hardening",
+ "modules": [
+  4,
+  5,
+  8,
+  10
+ ],
+ "time_limit_min": 30,
+ "topology": "ns1.VcgxC8IwEIbh_X7FB66R3l0OOZJJDXUJKlXcHTspbf8_EguC08vzFsaEQagIZtyEiuKN63HbD5fznUpcVfcHKoYFj3Eel9dEFYzTyJ1A1lKFoH9yt4O2_iyK-D8c9h2bCk6Rg3CWVvWsSTSY59hsni2ZB3P6AA",
+ "brief": "Bayou Animal Clinic has one router (R1) and one switch (S1). R1 Gi0/1 connects to S1 Gi0/1. PC-FRONT is on S1 Fa0/6, PC-LAB is on S1 Fa0/12 and Visitor (a laptop) is on S1 Fa0/18. Nothing is configured yet.\n\n| VLAN | Name | Network |\n| 30 | FRONT | 192.168.30.0/24 |\n| 40 | LAB | 192.168.40.0/26 |\n| 50 | GUEST | 192.168.50.0/27 |\n| 88 | MGMT | 192.168.88.0/29 |\n\nThe router takes the first usable address of each network. The switch management address is the last usable address of VLAN 88.",
+ "requirements": [
+  "Name the devices BAYOU-R1 and BAYOU-S1.",
+  "Create VLANs 30 FRONT, 40 LAB, 50 GUEST and 88 MGMT on the switch. Put Fa0/6 in VLAN 30, Fa0/12 in VLAN 40 and Fa0/18 in VLAN 50 as access ports.",
+  "Make S1 Gi0/1 a trunk that allows only VLANs 30, 40, 50 and 88, with VLAN 88 as the native VLAN.",
+  "On R1, bring up Gi0/1 and build one subinterface per VLAN (.30, .40, .50 and .88) with the matching dot1Q tag and the first usable address. The .88 subinterface carries the native VLAN.",
+  "Give S1 a management address on VLAN 88 (last usable address, interface up) and set its default gateway to R1.",
+  "Run DHCP on R1 for FRONT and LAB: exclude the first 10 addresses of each, name the pools FRONT and LAB, and hand out R1 as the default router and 1.1.1.1 as DNS. PC-FRONT and PC-LAB must get their addresses by DHCP.",
+  "Configure Visitor statically for VLAN 50 with the last usable address of that network (.30), the right mask and R1 as its gateway.",
+  "Add an ACL so GUEST cannot reach LAB but can still reach FRONT. Test with pings from Visitor.",
+  "Prepare R1 for SSH: domain name bayou.vet, local user vet with secret Bayou#26, a 1024-bit RSA key, and the VTY lines (0 4) set to local login with SSH only.",
+  "On S1 Fa0/12 turn on port security: maximum 1 address, sticky MAC, violation shutdown.",
+  "Shut down every unused S1 port: Fa0/1-5, Fa0/7-11, Fa0/13-17, Fa0/19-24 and Gi0/2.",
+  "On both devices set the enable secret to Cl1n1c, turn on service password-encryption and set the MOTD banner to \"Authorized staff only\".",
+  "Save the configuration on both devices (copy running-config startup-config). This step is not auto-graded."
+ ],
+ "checks": [
+  {
+   "id": "c1",
+   "label": "R1 hostname BAYOU-R1",
+   "device": "BAYOU-R1",
+   "field": "hostname",
+   "expect": "BAYOU-R1",
+   "points": 1
+  },
+  {
+   "id": "c2",
+   "label": "S1 hostname BAYOU-S1",
+   "device": "BAYOU-S1",
+   "field": "hostname",
+   "expect": "BAYOU-S1",
+   "points": 1
+  },
+  {
+   "id": "c3",
+   "label": "S1 VLAN 30 named FRONT",
+   "device": "BAYOU-S1",
+   "field": "vlan 30",
+   "expect": "FRONT",
+   "points": 1
+  },
+  {
+   "id": "c4",
+   "label": "S1 VLAN 40 named LAB",
+   "device": "BAYOU-S1",
+   "field": "vlan 40",
+   "expect": "LAB",
+   "points": 1
+  },
+  {
+   "id": "c5",
+   "label": "S1 VLAN 50 named GUEST",
+   "device": "BAYOU-S1",
+   "field": "vlan 50",
+   "expect": "GUEST",
+   "points": 1
+  },
+  {
+   "id": "c6",
+   "label": "S1 VLAN 88 named MGMT",
+   "device": "BAYOU-S1",
+   "field": "vlan 88",
+   "expect": "MGMT",
+   "points": 1
+  },
+  {
+   "id": "c7",
+   "label": "S1 fa0/6 is an access port",
+   "device": "BAYOU-S1",
+   "field": "if fa0/6 mode",
+   "expect": "access",
+   "points": 0.5
+  },
+  {
+   "id": "c8",
+   "label": "S1 fa0/6 in VLAN 30",
+   "device": "BAYOU-S1",
+   "field": "if fa0/6 access vlan",
+   "expect": "30",
+   "points": 1
+  },
+  {
+   "id": "c9",
+   "label": "S1 fa0/12 is an access port",
+   "device": "BAYOU-S1",
+   "field": "if fa0/12 mode",
+   "expect": "access",
+   "points": 0.5
+  },
+  {
+   "id": "c10",
+   "label": "S1 fa0/12 in VLAN 40",
+   "device": "BAYOU-S1",
+   "field": "if fa0/12 access vlan",
+   "expect": "40",
+   "points": 1
+  },
+  {
+   "id": "c11",
+   "label": "S1 fa0/18 is an access port",
+   "device": "BAYOU-S1",
+   "field": "if fa0/18 mode",
+   "expect": "access",
+   "points": 0.5
+  },
+  {
+   "id": "c12",
+   "label": "S1 fa0/18 in VLAN 50",
+   "device": "BAYOU-S1",
+   "field": "if fa0/18 access vlan",
+   "expect": "50",
+   "points": 1
+  },
+  {
+   "id": "c13",
+   "label": "S1 Gi0/1 is a trunk",
+   "device": "BAYOU-S1",
+   "field": "if g0/1 mode",
+   "expect": "trunk",
+   "points": 1
+  },
+  {
+   "id": "c14",
+   "label": "S1 Gi0/1 allows only VLANs 30,40,50,88",
+   "device": "BAYOU-S1",
+   "field": "if g0/1 allowed vlans",
+   "expect": "30,40,50,88",
+   "points": 2
+  },
+  {
+   "id": "c15",
+   "label": "S1 Gi0/1 native VLAN 88",
+   "device": "BAYOU-S1",
+   "field": "if g0/1 native vlan",
+   "expect": "88",
+   "points": 2
+  },
+  {
+   "id": "c16",
+   "label": "R1 Gi0/1 is up (no shutdown)",
+   "device": "BAYOU-R1",
+   "field": "if g0/1 shutdown",
+   "expect": "no",
+   "points": 1
+  },
+  {
+   "id": "c17",
+   "label": "R1 Gi0/1.30 encapsulation dot1Q 30",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.30 dot1q",
+   "expect": "30",
+   "points": 1
+  },
+  {
+   "id": "c18",
+   "label": "R1 Gi0/1.30 IP address",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.30 ip",
+   "expect": "192.168.30.1",
+   "points": 2
+  },
+  {
+   "id": "c19",
+   "label": "R1 Gi0/1.30 mask",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.30 mask",
+   "expect": "255.255.255.0",
+   "points": 0.5
+  },
+  {
+   "id": "c20",
+   "label": "R1 Gi0/1.40 encapsulation dot1Q 40",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.40 dot1q",
+   "expect": "40",
+   "points": 1
+  },
+  {
+   "id": "c21",
+   "label": "R1 Gi0/1.40 IP address",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.40 ip",
+   "expect": "192.168.40.1",
+   "points": 2
+  },
+  {
+   "id": "c22",
+   "label": "R1 Gi0/1.40 mask",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.40 mask",
+   "expect": "255.255.255.192",
+   "points": 0.5
+  },
+  {
+   "id": "c23",
+   "label": "R1 Gi0/1.50 encapsulation dot1Q 50",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.50 dot1q",
+   "expect": "50",
+   "points": 1
+  },
+  {
+   "id": "c24",
+   "label": "R1 Gi0/1.50 IP address",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.50 ip",
+   "expect": "192.168.50.1",
+   "points": 2
+  },
+  {
+   "id": "c25",
+   "label": "R1 Gi0/1.50 mask",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.50 mask",
+   "expect": "255.255.255.224",
+   "points": 0.5
+  },
+  {
+   "id": "c26",
+   "label": "R1 Gi0/1.88 encapsulation dot1Q 88 native",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.88 dot1q",
+   "expect": "88 native",
+   "points": 1
+  },
+  {
+   "id": "c27",
+   "label": "R1 Gi0/1.88 IP address",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.88 ip",
+   "expect": "192.168.88.1",
+   "points": 2
+  },
+  {
+   "id": "c28",
+   "label": "R1 Gi0/1.88 mask",
+   "device": "BAYOU-R1",
+   "field": "if g0/1.88 mask",
+   "expect": "255.255.255.248",
+   "points": 0.5
+  },
+  {
+   "id": "c29",
+   "label": "S1 VLAN 88 interface IP",
+   "device": "BAYOU-S1",
+   "field": "if vlan88 ip",
+   "expect": "192.168.88.6",
+   "points": 2
+  },
+  {
+   "id": "c30",
+   "label": "S1 VLAN 88 interface mask",
+   "device": "BAYOU-S1",
+   "field": "if vlan88 mask",
+   "expect": "255.255.255.248",
+   "points": 0.5
+  },
+  {
+   "id": "c31",
+   "label": "S1 VLAN 88 interface is up",
+   "device": "BAYOU-S1",
+   "field": "if vlan88 shutdown",
+   "expect": "no",
+   "points": 1
+  },
+  {
+   "id": "c32",
+   "label": "S1 default gateway",
+   "device": "BAYOU-S1",
+   "field": "default gateway",
+   "expect": "192.168.88.1",
+   "points": 2
+  },
+  {
+   "id": "c33",
+   "label": "R1 DHCP excludes 192.168.30.1-.10",
+   "device": "BAYOU-R1",
+   "field": "dhcp excluded 192.168.30.1",
+   "expect": "192.168.30.10",
+   "points": 1
+  },
+  {
+   "id": "c34",
+   "label": "R1 DHCP excludes 192.168.40.1-.10",
+   "device": "BAYOU-R1",
+   "field": "dhcp excluded 192.168.40.1",
+   "expect": "192.168.40.10",
+   "points": 1
+  },
+  {
+   "id": "c35",
+   "label": "R1 DHCP pool FRONT network",
+   "device": "BAYOU-R1",
+   "field": "dhcp pool FRONT network",
+   "expect": "192.168.30.0 255.255.255.0",
+   "points": 2
+  },
+  {
+   "id": "c36",
+   "label": "R1 DHCP pool FRONT default router",
+   "device": "BAYOU-R1",
+   "field": "dhcp pool FRONT default-router",
+   "expect": "192.168.30.1",
+   "points": 1
+  },
+  {
+   "id": "c37",
+   "label": "R1 DHCP pool FRONT DNS",
+   "device": "BAYOU-R1",
+   "field": "dhcp pool FRONT dns",
+   "expect": "1.1.1.1",
+   "points": 1
+  },
+  {
+   "id": "c38",
+   "label": "R1 DHCP pool LAB network",
+   "device": "BAYOU-R1",
+   "field": "dhcp pool LAB network",
+   "expect": "192.168.40.0 255.255.255.192",
+   "points": 2
+  },
+  {
+   "id": "c39",
+   "label": "R1 DHCP pool LAB default router",
+   "device": "BAYOU-R1",
+   "field": "dhcp pool LAB default-router",
+   "expect": "192.168.40.1",
+   "points": 1
+  },
+  {
+   "id": "c40",
+   "label": "R1 DHCP pool LAB DNS",
+   "device": "BAYOU-R1",
+   "field": "dhcp pool LAB dns",
+   "expect": "1.1.1.1",
+   "points": 1
+  },
+  {
+   "id": "c41",
+   "label": "PC-FRONT uses DHCP",
+   "device": "PC-FRONT",
+   "field": "dhcp",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c42",
+   "label": "PC-FRONT got a FRONT address",
+   "device": "PC-FRONT",
+   "field": "ip",
+   "op": "in",
+   "expect": "192.168.30.0/24",
+   "points": 2
+  },
+  {
+   "id": "c43",
+   "label": "PC-LAB uses DHCP",
+   "device": "PC-LAB",
+   "field": "dhcp",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c44",
+   "label": "PC-LAB got a LAB address",
+   "device": "PC-LAB",
+   "field": "ip",
+   "op": "in",
+   "expect": "192.168.40.0/26",
+   "points": 2
+  },
+  {
+   "id": "c45",
+   "label": "Visitor IP address",
+   "device": "Visitor",
+   "field": "ip",
+   "expect": "192.168.50.30",
+   "points": 2
+  },
+  {
+   "id": "c46",
+   "label": "Visitor mask",
+   "device": "Visitor",
+   "field": "mask",
+   "expect": "255.255.255.224",
+   "points": 1
+  },
+  {
+   "id": "c47",
+   "label": "Visitor default gateway",
+   "device": "Visitor",
+   "field": "gateway",
+   "expect": "192.168.50.1",
+   "points": 1
+  },
+  {
+   "id": "c48",
+   "label": "Visitor can reach PC-FRONT",
+   "kind": "reach",
+   "from": "Visitor",
+   "to": "PC-FRONT",
+   "points": 2
+  },
+  {
+   "id": "c49",
+   "label": "Visitor is blocked from PC-LAB",
+   "kind": "reach",
+   "from": "Visitor",
+   "to": "PC-LAB",
+   "fail": true,
+   "points": 2
+  },
+  {
+   "id": "c50",
+   "label": "R1 domain name bayou.vet",
+   "device": "BAYOU-R1",
+   "field": "domain name",
+   "expect": "bayou.vet",
+   "points": 1
+  },
+  {
+   "id": "c51",
+   "label": "R1 user vet with a secret",
+   "device": "BAYOU-R1",
+   "field": "user vet secret",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c52",
+   "label": "R1 RSA key 1024 bits",
+   "device": "BAYOU-R1",
+   "field": "rsa bits",
+   "expect": "1024",
+   "points": 1
+  },
+  {
+   "id": "c53",
+   "label": "R1 VTY lines log in locally",
+   "device": "BAYOU-R1",
+   "field": "vty 0 login",
+   "expect": "local",
+   "points": 1
+  },
+  {
+   "id": "c54",
+   "label": "R1 VTY lines allow SSH only",
+   "device": "BAYOU-R1",
+   "field": "vty 0 transport",
+   "op": "contains",
+   "expect": "ssh",
+   "points": 1
+  },
+  {
+   "id": "c55",
+   "label": "S1 Fa0/12 port security on",
+   "device": "BAYOU-S1",
+   "field": "if fa0/12 port-security",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c56",
+   "label": "S1 Fa0/12 maximum 1",
+   "device": "BAYOU-S1",
+   "field": "if fa0/12 port-security maximum",
+   "expect": "1",
+   "points": 1
+  },
+  {
+   "id": "c57",
+   "label": "S1 Fa0/12 sticky MAC",
+   "device": "BAYOU-S1",
+   "field": "if fa0/12 port-security sticky",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c58",
+   "label": "S1 Fa0/12 violation shutdown",
+   "device": "BAYOU-S1",
+   "field": "if fa0/12 port-security violation",
+   "expect": "shutdown",
+   "points": 1
+  },
+  {
+   "id": "c59",
+   "label": "S1 unused fa0/1 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/1 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c60",
+   "label": "S1 unused fa0/2 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/2 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c61",
+   "label": "S1 unused fa0/3 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/3 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c62",
+   "label": "S1 unused fa0/4 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/4 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c63",
+   "label": "S1 unused fa0/5 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/5 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c64",
+   "label": "S1 unused fa0/7 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/7 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c65",
+   "label": "S1 unused fa0/8 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/8 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c66",
+   "label": "S1 unused fa0/9 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/9 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c67",
+   "label": "S1 unused fa0/10 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/10 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c68",
+   "label": "S1 unused fa0/11 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/11 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c69",
+   "label": "S1 unused fa0/13 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/13 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c70",
+   "label": "S1 unused fa0/14 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/14 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c71",
+   "label": "S1 unused fa0/15 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/15 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c72",
+   "label": "S1 unused fa0/16 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/16 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c73",
+   "label": "S1 unused fa0/17 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/17 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c74",
+   "label": "S1 unused fa0/19 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/19 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c75",
+   "label": "S1 unused fa0/20 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/20 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c76",
+   "label": "S1 unused fa0/21 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/21 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c77",
+   "label": "S1 unused fa0/22 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/22 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c78",
+   "label": "S1 unused fa0/23 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/23 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c79",
+   "label": "S1 unused fa0/24 shut down",
+   "device": "BAYOU-S1",
+   "field": "if fa0/24 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c80",
+   "label": "S1 unused g0/2 shut down",
+   "device": "BAYOU-S1",
+   "field": "if g0/2 shutdown",
+   "expect": "yes",
+   "points": 0.25
+  },
+  {
+   "id": "c81",
+   "label": "R1 enable secret set",
+   "device": "BAYOU-R1",
+   "field": "enable secret",
+   "op": "exists",
+   "points": 1
+  },
+  {
+   "id": "c82",
+   "label": "R1 password encryption",
+   "device": "BAYOU-R1",
+   "field": "service password-encryption",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c83",
+   "label": "R1 MOTD banner says Authorized staff only",
+   "device": "BAYOU-R1",
+   "field": "banner motd",
+   "op": "contains",
+   "expect": "authorized staff only",
+   "points": 1
+  },
+  {
+   "id": "c84",
+   "label": "S1 enable secret set",
+   "device": "BAYOU-S1",
+   "field": "enable secret",
+   "op": "exists",
+   "points": 1
+  },
+  {
+   "id": "c85",
+   "label": "S1 password encryption",
+   "device": "BAYOU-S1",
+   "field": "service password-encryption",
+   "expect": "yes",
+   "points": 1
+  },
+  {
+   "id": "c86",
+   "label": "S1 MOTD banner says Authorized staff only",
+   "device": "BAYOU-S1",
+   "field": "banner motd",
+   "op": "contains",
+   "expect": "authorized staff only",
+   "points": 1
+  }
+ ]
+}
