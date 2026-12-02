@@ -1,12 +1,13 @@
 // devwin.js: content of a device window: Physical / Config / CLI (network gear) or Physical / Config / Desktop (hosts).
 import { isHost } from './icons.js';
+import { buildLogView } from './cmdlog.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 
 // Send CLI lines through the console in the background and throw away the echo output.
-function runCli(engine, id, lines) {
-  for (const l of lines) engine.consoleInput(id, l);
-  engine.consoleRead(id);
+function runCli(ctx, id, lines) {
+  const go = () => { for (const l of lines) ctx.engine.consoleInput(id, l); ctx.engine.consoleRead(id); };
+  if (ctx.cmdlog) ctx.cmdlog.withSource('ui', go); else go();
 }
 
 export function buildDeviceWindow(ctx, id) {
@@ -60,7 +61,7 @@ export function buildDeviceWindow(ctx, id) {
     hn.hn.value = dev0.name;
     hn.addEventListener('submit', (e) => {
       e.preventDefault(); const n = hn.hn.value.trim(); if (!n) return;
-      runCli(engine, id, ['end', 'enable', 'configure terminal', 'hostname ' + n, 'end']);
+      runCli(ctx, id, ['end', 'enable', 'configure terminal', 'hostname ' + n, 'end']);
       hn.querySelector('.msg').textContent = ' Sent.'; setTimeout(() => hn.querySelector('.msg').textContent = '', 2000); ctx.refresh();
     });
     cfg.append(hn);
@@ -73,7 +74,7 @@ export function buildDeviceWindow(ctx, id) {
       if (dev0.kind === 'router') {
         r.append(h(`<input name="ip" placeholder="IPv4 address" aria-label="IPv4 address" autocomplete="off" spellcheck="false">`), h(`<input name="mask" placeholder="255.255.255.0" aria-label="Subnet mask" autocomplete="off" spellcheck="false">`), h(`<button class="btn" type="submit">Set</button>`));
       }
-      const enter = (lines) => { runCli(engine, id, ['end', 'enable', 'configure terminal', 'interface ' + p.name, ...lines, 'end']); ctx.refresh(); };
+      const enter = (lines) => { runCli(ctx, id, ['end', 'enable', 'configure terminal', 'interface ' + p.name, ...lines, 'end']); ctx.refresh(); };
       r.on.addEventListener('change', () => enter([r.on.checked ? 'no shutdown' : 'shutdown']));
       r.addEventListener('submit', (e) => { e.preventDefault(); if (r.ip && r.ip.value.trim()) enter(['ip address ' + r.ip.value.trim() + ' ' + (r.mask.value.trim() || '255.255.255.0'), 'no shutdown']); });
       tbl.append(r); rows.set(p.name, r);
@@ -119,6 +120,11 @@ export function buildDeviceWindow(ctx, id) {
     }
     desk.append(grid, view);
     addTab('Desktop', desk);
+  }
+
+  if (ctx.cmdlog) {
+    const lv = buildLogView(ctx.cmdlog, id, { name: dev0.name, visible: () => !panelsByName['Command log'].hidden });
+    addTab('Command log', lv.el, () => requestAnimationFrame(() => lv.render()));
   }
 
   select(host ? 'Desktop' : 'CLI');

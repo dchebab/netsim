@@ -7,6 +7,7 @@ import { WindowManager } from './windows.js';
 import { Terminal } from './terminal.js';
 import { buildDeviceWindow } from './devwin.js';
 import { SimPanel, protoColor } from './sim.js';
+import { createCommandLog, buildLogView } from './cmdlog.js';
 import { iconSvg, GLYPHS, KINDS, isHost } from './icons.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -27,6 +28,7 @@ function toast(msg, kind = 'err') {
 }
 
 const engine = await createEngine();
+const cmdlog = createCommandLog(engine);
 if (engine.kind === 'mock') { const b = document.createElement('span'); b.className = 'clock'; b.textContent = 'mock engine'; b.style.marginLeft = '0'; $('#toolbar').append(b); }
 
 const ws = new Workspace($('#ws'), {
@@ -44,7 +46,7 @@ let dirty = false;
 const getDevice = (id) => devices.get(id);
 const getTerminal = (id) => { let t = terminals.get(id); if (!t) { t = new Terminal(engine, id, { label: (getDevice(id)?.name || '') + ' console input' }); terminals.set(id, t); } return t; };
 const nameOf = (id) => devices.get(id)?.name ?? ('#' + id);
-const ctx = { engine, getDevice, getTerminal, refresh: () => refresh(), toast };
+const ctx = { engine, getDevice, getTerminal, refresh: () => refresh(), toast, cmdlog };
 
 function refresh() {
   state = engine.state();
@@ -67,6 +69,14 @@ function openDevice(id) {
   const content = buildDeviceWindow(ctx, id);
   const w = wm.open({ key, title: d.name, content: content.el, w: 580, h: 460 });
   w.devId = id; w.content = content; content.tick();
+}
+
+// ---------- command log (all devices) ----------
+function openCmdLog() {
+  if (wm.get('cmdlog')) { wm.focus(wm.get('cmdlog')); return; }
+  const v = buildLogView(cmdlog, null);
+  wm.open({ key: 'cmdlog', title: 'Command log (all devices)', content: v.el, w: 640, h: 440, onClose: () => v.destroy() });
+  v.render();
 }
 
 // ---------- tools ----------
@@ -260,6 +270,7 @@ function snapshot() {
   for (const l of state.links) { const k = linkKey(l), c = ws.cables.get(k); if (c && c !== 'auto') cables[k] = c; }
   const o = { format: 'netsim-1', sim: engine.save(), layout, cables };
   const sc = scen && scen.state(); if (sc) o.scenario = sc;
+  if (cmdlog.entries().length) o.cmdlog = cmdlog.entries();
   return o;
 }
 function applyLoad(obj) {
@@ -269,13 +280,20 @@ function applyLoad(obj) {
   resetUi();
   for (const id in (obj.layout || {})) ws.layout.set(+id, { x: +obj.layout[id].x || 0, y: +obj.layout[id].y || 0 });
   for (const k in (obj.cables || {})) ws.cables.set(k, obj.cables[k]);
-  refresh(); ws.fit(); return true;
+  cmdlog.set(obj.cmdlog); refresh(); ws.fit(); return true;
 }
 function resetUi() { for (const k of [...wm.wins.keys()]) wm.close(k); terminals.clear(); ws.reset(); sim.clear(); cable = null; armed = null; closePicker(); hint(); }
 const AUTOKEY = 'netsim.autosave.' + engine.kind;
 let lastSaved = '';
 function autosave() {
-  try { const s = JSON.stringify(snapshot()); if (s !== lastSaved) { lsSet(AUTOKEY, s); lastSaved = s; } } catch (e) { }
+  try {
+    const snap = snapshot(), s = JSON.stringify(snap);
+    if (s === lastSaved) return;
+    try { localStorage.setItem(AUTOKEY, s); lastSaved = s; }
+    catch (e) { // storage full: the network matters more than the command log
+      if (snap.cmdlog) { delete snap.cmdlog; const s2 = JSON.stringify(snap); localStorage.setItem(AUTOKEY, s2); lastSaved = s2; }
+    }
+  } catch (e) { }
 }
 function download(name, text) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -297,7 +315,7 @@ async function loadCode(code, forScenario) {
   const m = code.match(/(?:#lab=|^)(ns1\.[A-Za-z0-9_-]+)/); if (!m) throw new Error('Not an Uplink code');
   const text = new TextDecoder().decode(await pipe(unb64u(m[1].slice(4)), new DecompressionStream('deflate-raw')));
   const r = engine.importCompact(text); if (!r.ok) throw new Error(r.error);
-  resetUi();
+  resetUi(); cmdlog.clear();
   const L = text.split('\n').find(l => l.startsWith('#L '));
   if (L) for (const part of L.slice(3).split(';')) { const [id, xy] = part.split(':'); const [x, y] = (xy || '').split(','); if (id && x !== undefined) ws.layout.set(+id, { x: +x * 10, y: +y * 10 }); }
   refresh(); ws.fit(); dirty = true; return true;
@@ -313,7 +331,8 @@ $('#btn-file').addEventListener('click', (e) => { e.stopPropagation(); fm.hidden
 document.addEventListener('click', (e) => { if (!fm.contains(e.target)) closeMenu(); });
 fm.addEventListener('click', (e) => {
   const a = e.target.dataset && e.target.dataset.act; if (!a) return; closeMenu();
-  if (a === 'new') { if (state.devices.length && !confirm('Start a new network? Unsaved changes will be lost.')) return; scen.leave(); engine.init(); resetUi(); refresh(); ws.fit(); dirty = true; }
+  if (a === 'new') { if (state.devices.length && !confirm('Start a new network? Unsaved changes will be lost.')) return; scen.leave(); engine.init(); resetUi(); cmdlog.clear(); refresh(); ws.fit(); dirty = true; }
+  else if (a === 'cmdlog') openCmdLog();
   else if (a === 'open') { $('#file-in').value = ''; $('#file-in').click(); }
   else if (a === 'save') { download('network.json', JSON.stringify(snapshot())); }
   else if (a === 'send') { makeCode().then(async c => { const ok = await copyText(c); toast(ok ? `Code copied (${c.length} characters). Paste it to Claude.` : 'Could not copy. Code: ' + c, 'info'); }).catch(err => toast(err.message)); }
@@ -360,7 +379,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // restore
 try { const s = lsGet(AUTOKEY); if (s) { lastSaved = s; if (!applyLoad(JSON.parse(s))) { toast('Could not restore the autosaved network', 'info'); engine.init(); resetUi(); } } } catch (e) { engine.init(); resetUi(); }
 refresh(); ws.fit(); setMode('realtime');
-scen = initScenarios({ root: $('#scen'), engine, loadCode: (c) => loadCode(c, true), makeCode, toast, hasWork: () => state.devices.length > 0, rtRoot: $('#rt-slot') });
+scen = initScenarios({ showCmdLog: openCmdLog, root: $('#scen'), engine, loadCode: (c) => loadCode(c, true), makeCode, toast, hasWork: () => state.devices.length > 0, rtRoot: $('#rt-slot') });
 const resumeScen = (st) => { if (!st) return; scen.resume(st).then(ok => { if (ok) { scenOpen = true; updateSide(); } }).catch(() => { }); };
 resumeScen(scen.saved());
 const openLabHash = (initial) => {
@@ -371,5 +390,5 @@ openLabHash(true);
 addEventListener('hashchange', openLabHash);
 requestAnimationFrame(frame);
 const badge = (() => { const b = document.createElement('span'); b.id = 'assist-badge'; b.hidden = true; clock.parentElement.insertBefore(b, clock); return b; })();
-const assistant = initAssistant({ scen, engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge: (text, st) => { badge.hidden = !text; badge.textContent = text; badge.dataset.state = st; } });
-window.netsim = { scen, engine, ws, wm, refresh, snapshot, applyLoad, terminals, makeCode, loadCode, assistant };
+const assistant = initAssistant({ cmdlog, scen, engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge: (text, st) => { badge.hidden = !text; badge.textContent = text; badge.dataset.state = st; } });
+window.netsim = { cmdlog, scen, engine, ws, wm, refresh, snapshot, applyLoad, terminals, makeCode, loadCode, assistant };

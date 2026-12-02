@@ -81,7 +81,7 @@ export function validateScenario(x) {
   return { sc: { id, title, modules: mods, time_limit_min: tl, topology, brief, requirements: reqs, checks } };
 }
 
-export function initScenarios({ root, engine, loadCode, makeCode, toast, hasWork, rtRoot }) {
+export function initScenarios({ showCmdLog, root, engine, loadCode, makeCode, toast, hasWork, rtRoot }) {
   const body = document.createElement('div'); body.className = 'scen-body'; root.append(body);
   root.querySelector('.soon-text')?.remove();
   let list = null, cur = null, watch = newWatch(), lastFull = null, timer2 = null, showDetail = false, exam = false, finished = false;
@@ -185,6 +185,7 @@ export function initScenarios({ root, engine, loadCode, makeCode, toast, hasWork
       </div>
       <div class="scen-actions">
         ${!graded ? (finished ? '' : '<button class="btn primary" data-a="finish">Finish</button>') : exam && !finished ? '<button class="btn primary" data-a="finish">Finish</button>' : '<button class="btn primary" data-a="check">Check results</button>'}
+        ${finished ? '<button class="btn" data-a="cmdlog">Show my command log</button>' : ''}
         <button class="btn" data-a="restart">Restart</button>
         <button class="btn" data-a="leave">Leave</button>
       </div>
@@ -270,7 +271,8 @@ export function initScenarios({ root, engine, loadCode, makeCode, toast, hasWork
     if (ca && ca.a === 'delete') { const s = customRead().find(x => x.id === ca.id); if (s && confirm('Delete "' + s.title + '"? This cannot be undone.')) customDelete(s.id); return; }
     const card = e.target.closest('.scen-card'); if (card) { start(card.dataset.id).catch(err => toast(err.message)); return; }
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
-    if (a === 'check') checkAll();
+    if (a === 'cmdlog') { if (showCmdLog) showCmdLog(); }
+    else if (a === 'check') checkAll();
     else if (a === 'finish') { if (confirm('Finish now and see your score?')) finish(); }
     else if (a === 'leave') { if (confirm('Leave this scenario? Your network stays as it is.')) leave(); }
     else if (a === 'restart') { if (confirm('Restart from the original network? Your configuration will be lost.')) start(cur.id).catch(err => toast(err.message)); }

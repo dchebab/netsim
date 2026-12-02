@@ -293,3 +293,14 @@ button:not(.cat):not(.model), .picker button { touch-action: manipulation; }
 .scen-text code, .scen-task code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .scen-tbl { border-collapse: collapse; font-size: 12px; margin: 6px 0; }
 .scen-tbl th, .scen-tbl td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
+
+/* command log */
+.cmdlog { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.cmdlog-bar { display: flex; gap: 10px; align-items: center; padding: 6px 8px; flex: none; border-bottom: 1px solid var(--line); }
+.cmdlog-list { flex: 1; min-height: 120px; overflow: auto; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 6px 8px; }
+.cmdlog-row { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 1px 0; }
+.cl-t { color: var(--muted); flex: none; }
+.cl-c { white-space: pre-wrap; word-break: break-all; min-width: 0; }
+.cl-e { flex-basis: 100%; padding-left: 68px; color: #d33; }
+.cmdlog-row.bad .cl-c { color: #d33; }
+.cmdlog-empty { color: var(--muted); font-family: inherit; }
