@@ -285,3 +285,11 @@ button:not(.cat):not(.model), .picker button { touch-action: manipulation; }
 .scen-exam b { color: var(--ink); }
 .scen-exam input { margin-top: 3px; }
 .scen-examnote { margin: 0; font-size: 13px; color: var(--muted); background: var(--panel2); border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; line-height: 1.4; }
+.scen-sec { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.scen-mycard { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.scen-mybtns { display: flex; gap: 6px; justify-content: flex-end; }
+.scen-text > :first-child, .scen-text p { margin: 6px 0; }
+.scen-text ul { margin: 4px 0; padding-left: 20px; line-height: 1.45; }
+.scen-text code, .scen-task code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.scen-tbl { border-collapse: collapse; font-size: 12px; margin: 6px 0; }
+.scen-tbl th, .scen-tbl td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }

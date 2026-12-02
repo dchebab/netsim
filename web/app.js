@@ -360,7 +360,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // restore
 try { const s = lsGet(AUTOKEY); if (s) { lastSaved = s; if (!applyLoad(JSON.parse(s))) { toast('Could not restore the autosaved network', 'info'); engine.init(); resetUi(); } } } catch (e) { engine.init(); resetUi(); }
 refresh(); ws.fit(); setMode('realtime');
-scen = initScenarios({ root: $('#scen'), engine, loadCode: (c) => loadCode(c, true), toast, hasWork: () => state.devices.length > 0, rtRoot: $('#rt-slot') });
+scen = initScenarios({ root: $('#scen'), engine, loadCode: (c) => loadCode(c, true), makeCode, toast, hasWork: () => state.devices.length > 0, rtRoot: $('#rt-slot') });
 const resumeScen = (st) => { if (!st) return; scen.resume(st).then(ok => { if (ok) { scenOpen = true; updateSide(); } }).catch(() => { }); };
 resumeScen(scen.saved());
 const openLabHash = (initial) => {
@@ -371,5 +371,5 @@ openLabHash(true);
 addEventListener('hashchange', openLabHash);
 requestAnimationFrame(frame);
 const badge = (() => { const b = document.createElement('span'); b.id = 'assist-badge'; b.hidden = true; clock.parentElement.insertBefore(b, clock); return b; })();
-const assistant = initAssistant({ engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge: (text, st) => { badge.hidden = !text; badge.textContent = text; badge.dataset.state = st; } });
+const assistant = initAssistant({ scen, engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge: (text, st) => { badge.hidden = !text; badge.textContent = text; badge.dataset.state = st; } });
 window.netsim = { engine, ws, wm, refresh, snapshot, applyLoad, terminals, makeCode, loadCode, assistant };
