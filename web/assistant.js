@@ -4,7 +4,7 @@
 import { createRelay, takeSetupFromHash, hasKey, hasToken, setToken, forget } from './relay.js';
 
 export function initAssistant(ctx) {
-  const { engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge } = ctx;
+  const { scen, engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge } = ctx;
   const checkSetup = () => { if (takeSetupFromHash()) toast('Assistant link set up on this device. Use File → Connect assistant.', 'info'); };
   checkSetup();
   addEventListener('hashchange', checkSetup); // link opened in a tab that already had the app open
@@ -80,6 +80,22 @@ export function initAssistant(ctx) {
       case 'export': return { text: await makeCode() };
       case 'load': await loadCode(a.code); return { text: 'Loaded.\n' + summary() };
       case 'reset': engine.init(); ws.reset(); refresh(); return { text: 'New empty network.' };
+      case 'scenario_save': {
+        const r = await scen.custom.save(a.scenario);
+        if (r.error) return { error: r.error };
+        return { text: `${r.updated ? 'Updated' : 'Saved'} scenario "${r.sc.title}" (id ${r.id}; ${r.sc.requirements.length} requirements, ${r.sc.checks.length} checks, ${r.sc.time_limit_min || 'no'} time limit). Open it with scenario_start or #scenario=custom:${r.id}` };
+      }
+      case 'scenario_list': {
+        const l = await scen.custom.all();
+        return { text: 'My scenarios:\n' + (l.custom.map(s => `  custom:${s.id}  "${s.title}"  ${s.time_limit_min ? s.time_limit_min + ' min' : 'untimed'}, ${s.requirements} requirements, ${s.checks ? s.checks + ' checks' : 'no checks'}`).join('\n') || '  (none)') + '\nBuilt-in:\n' + (l.builtin.map(s => `  ${s.id}  "${s.title}"`).join('\n') || '  (none)') };
+      }
+      case 'scenario_start': {
+        let id = String(a.id || ''); if (!id) return { error: 'id is required' };
+        if (!id.startsWith('custom:') && scen.custom.get(id)) id = 'custom:' + id;
+        try { await scen.startById(id, true); } catch (e) { return { error: e.message }; }
+        return { text: 'Started ' + id + '. The workspace was replaced with its topology.\n' + summary() };
+      }
+      case 'scenario_delete': { const r = scen.custom.remove(a.id); return r.error ? { error: r.error } : { text: 'Deleted custom scenario ' + r.id }; }
       default: return { error: 'unknown op ' + op };
     }
   }
