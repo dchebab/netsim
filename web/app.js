@@ -372,4 +372,4 @@ addEventListener('hashchange', openLabHash);
 requestAnimationFrame(frame);
 const badge = (() => { const b = document.createElement('span'); b.id = 'assist-badge'; b.hidden = true; clock.parentElement.insertBefore(b, clock); return b; })();
 const assistant = initAssistant({ scen, engine, ws, getTerminal, refresh, makeCode, loadCode, toast, setBadge: (text, st) => { badge.hidden = !text; badge.textContent = text; badge.dataset.state = st; } });
-window.netsim = { engine, ws, wm, refresh, snapshot, applyLoad, terminals, makeCode, loadCode, assistant };
+window.netsim = { scen, engine, ws, wm, refresh, snapshot, applyLoad, terminals, makeCode, loadCode, assistant };
